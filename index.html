@@ -12,7 +12,7 @@
 
     body {
       margin: 0;
-      padding: 12px;
+      padding: 10px;
       background-image: url('img/fundo.gif');
       background-size: cover;
       background-color: #1d2330;
@@ -22,18 +22,25 @@
       font-family: system-ui, sans-serif;
     }
 
-    #grade {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      min-height: 60vh;
-      align-content: start;
+    button {
+      font: inherit;
+      color: inherit;
+      border-radius: 10px;
     }
 
-    @media (orientation: landscape) {
-      #grade {
-        grid-template-columns: repeat(5, 1fr);
-      }
+    #painel {
+      display: flex;
+      gap: 12px;
+    }
+
+    #grade {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 12px;
     }
 
     #grade,
@@ -41,19 +48,11 @@
       touch-action: none;
     }
 
-    button {
-      font: inherit;
-      color: inherit;
-      border: 0;
-      border-radius: 10px;
-      background: #323b4f9c;
-      border-bottom: 6px solid #323b4faf;
-      touch-action: manipulation;
-    }
-
     #grade button {
       aspect-ratio: 1;
       font-size: 13px;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     #grade span {
@@ -61,26 +60,19 @@
       font-size: 36px;
     }
 
+    #caixaVolume,
+    #grade button,
+    #monitor,
+    #cheia {
+      background: rgba(8, 18, 32, .35);
+      border: 1px solid rgba(80, 220, 255, .6);
+      box-shadow: inset 0 0 12px rgba(80, 220, 255, .2);
+      text-shadow: 0 1px 4px #000;
+    }
+
     #grade button:active {
-      transform: translateY(4px);
-      border-bottom-width: 2px;
-      background: #47546f;
-    }
-
-    footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 16px;
-    }
-
-    footer button {
-      padding: 10px 14px;
-    }
-
-    #grade button {
-      user-select: none;
-      -webkit-user-select: none;
+      background: rgba(80, 220, 255, .3);
+      transform: scale(.95);
     }
 
     #grade button.movendo {
@@ -88,16 +80,40 @@
       opacity: .7;
     }
 
-    #cheia {
-      position: fixed;
-      right: 12px;
-      bottom: 12px;
-      z-index: 100;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, .5);
+    #caixaVolume {
+      width: 70px;
+      padding: 10px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      font-family: monospace;
     }
 
-    :fullscreen #cheia {
-      display: none;
+    #volume {
+      -webkit-appearance: none;
+      appearance: none;
+      writing-mode: vertical-lr;
+      direction: rtl;
+      flex: 1;
+      width: 36px;
+      height: 0;
+      margin: 0;
+      border-radius: 6px;
+      touch-action: none;
+      background: linear-gradient(to top,
+          rgba(80, 220, 255, .75) var(--v, 0%),
+          rgba(255, 255, 255, .1) var(--v, 0%));
+    }
+
+    #volume::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 36px;
+      height: 8px;
+      border-radius: 4px;
+      background: #fff;
+      box-shadow: 0 0 10px #50dcff;
     }
 
     #monitor {
@@ -105,14 +121,64 @@
       margin-top: 12px;
       padding: 8px 14px;
       border-radius: 12px;
-      background: rgba(17, 21, 30, .85);
       font-variant-numeric: tabular-nums;
     }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      margin-bottom: 60px;
+    }
+
+    #cheia {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      z-index: 100;
+      padding: 10px 14px;
+    }
+
+    :fullscreen #cheia {
+      display: none;
+    }
+
+    @media (orientation: landscape) {
+  #painel {
+    height: calc(100vh - 80px);
+  }
+
+  #grade {
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  #grade button {
+    aspect-ratio: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  #grade span {
+    font-size: 28px;
+  }
+
+  footer {
+    margin: 0;
+  }
+}
   </style>
 </head>
 
 <body>
-  <div id="grade"></div>
+  <div id="painel">
+    <div id="caixaVolume">
+      <input type="range" id="volume" min="0" max="100" aria-label="Volume">
+      <span id="nivel">--</span>
+    </div>
+    <div id="grade"></div>
+  </div>
   <div id="monitor"></div>
   <footer><span id="status"></span><button id="cheia">Tela cheia</button></footer>
   <script>
@@ -194,7 +260,7 @@
           grade.append(el);
         }
         let pagina = 0, inicioX = 0;
-        const porPagina = () => matchMedia('(orientation: landscape)').matches ? 10 : 9;
+        const porPagina = () => matchMedia('(orientation: landscape)').matches ? 8 : 9;
 
         function mostrar() {
           const n = porPagina();
@@ -270,7 +336,11 @@
       const el = document.getElementById('monitor');
       if (localStorage.getItem('pin')) {
         try {
-          const { cpu, gpu, ram } = await api('/status');
+          const { cpu, gpu, ram, volume } = await api('/status');
+          if (volume != null && Date.now() - mexeuEm > 3000) {
+            barra.value = volume;
+            pintarVolume();
+          }
           const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
           el.textContent = `CPU ${cpu}% · GPU ${gpu}% · RAM ${ram}% · ${hora}`;
         } catch { el.textContent = 'PC desconectado'; }
@@ -278,6 +348,21 @@
       setTimeout(monitorar, 2000);
     }
     monitorar();
+
+    const barra = document.getElementById('volume');
+    let mexeuEm = 0, envio;
+    barra.oninput = () => {
+      pintarVolume();
+      mexeuEm = Date.now();
+      clearTimeout(envio);
+      envio = setTimeout(() =>
+        api('/volume/' + barra.value, 'POST').catch(e => status.textContent = e.message), 80);
+    };
+
+    function pintarVolume() {
+      barra.style.setProperty('--v', barra.value + '%');
+      document.getElementById('nivel').textContent = barra.value + '%';
+    }
   </script>
 </body>
 

@@ -72,6 +72,47 @@ function lerGpu() {
 }
 lerGpu();
 
+const codigoAudio = `
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IVol {
+  void a(); void b(); void c(); void d();
+  void Set(float v, Guid g);
+  void e();
+  void Get(out float v);
+}
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IDev { void Activate(ref Guid id, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IEnum { void a(); void GetDefault(int fluxo, int papel, out IDev d); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerador {}
+public static class Audio {
+  static IVol Vol() {
+    IDev d; ((IEnum)new Enumerador()).GetDefault(0, 1, out d);
+    Guid id = typeof(IVol).GUID; object o; d.Activate(ref id, 23, IntPtr.Zero, out o);
+    return (IVol)o;
+  }
+  public static void Set(int v) { Vol().Set(v / 100f, Guid.Empty); }
+  public static int Get() { float v; Vol().Get(out v); return (int)Math.Round(v * 100); }
+}
+'@
+while ($null -ne ($linha = [Console]::In.ReadLine())) {
+  if ($linha -ne '?') { [Audio]::Set([int]$linha) }
+  [Console]::WriteLine([Audio]::Get())
+}`;
+
+
+const audio = spawn('powershell', ['-NoProfile', '-EncodedCommand',
+  Buffer.from(codigoAudio, 'utf16le').toString('base64')], { windowsHide: true });
+let volume = null;
+audio.stdout.on('data', d => {
+  const n = parseInt(String(d).trim().split(/\s+/).pop(), 10);
+  if (!Number.isNaN(n)) volume = n;
+});
+audio.stderr.on('data', d => console.error('Volume:', String(d)));
+
 http.createServer((req, res) => {
   const responder = (status, corpo, tipo = 'application/json') => {
     res.writeHead(status, { 'Content-Type': tipo + '; charset=utf-8' });
@@ -96,8 +137,15 @@ http.createServer((req, res) => {
       return responder(401, { erro: 'PIN incorreto' });
     }
     erros = 0;
-    if (req.url === '/status')
+    const vol = req.url.match(/^\/volume\/(\d{1,3})$/);
+    if (req.method === 'POST' && vol) {
+      audio.stdin.write(Math.min(Number(vol[1]), 100) + '\n');
+      return responder(200, { ok: true });
+    }
+    if (req.url === '/status') {
+      audio.stdin.write('?\n');
       return responder(200, { cpu, gpu, ram: Math.round(100 * (1 - os.freemem() / os.totalmem())) });
+    }
     if (req.url === '/botoes')
       return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo }) =>
         ({ id, nome, icone, nomeAtivo, iconeAtivo })));
