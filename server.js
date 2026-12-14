@@ -159,8 +159,8 @@ http.createServer((req, res) => {
       return responder(200, { cpu, gpu, ram, volume, versao: versao() });
     }
     if (req.url === '/botoes')
-      return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo }) =>
-        ({ id, nome, icone, nomeAtivo, iconeAtivo })));
+      return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta }) =>
+        ({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta })));
     if (req.method === 'POST' && req.url.startsWith('/acao/')) {
       const b = botoes().find(x => x.id === req.url.slice(6));
       if (!b) return responder(404, { erro: 'Botão não existe' });

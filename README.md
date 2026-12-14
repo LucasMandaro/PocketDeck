@@ -96,6 +96,17 @@ Cada botão tem um `id` único, um `nome`, um `icone` e **uma** destas ações:
 
 Para o botão alternar de aparência a cada toque, adicione `nomeAtivo` e `iconeAtivo`. Ele não lê o estado real do programa.
 
+## Pastas
+
+Um botão com `abrePasta` abre uma pasta, e os botões com o mesmo nome em `pasta` aparecem dentro dela:
+
+```json
+{ "id": "soundboard", "nome": "SoundBoard", "icone": "🎛️", "abrePasta": "SoundBoard" },
+{ "id": "grito", "nome": "FAAH", "icone": "😱", "som": "FAAH.mp3", "pasta": "SoundBoard" }"SoundBoard" }
+```
+
+O botão **Voltar** é criado automaticamente.
+
 ## No celular
 
 - Segure um botão e toque em outro lugar para mudar a ordem.

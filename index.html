@@ -178,9 +178,13 @@
 
         let movendo = null, segurou = false, timer;
 
+        for (const nome of new Set(lista.map(b => b.pasta).filter(Boolean)))
+          lista.unshift({ id: 'voltar-' + nome, nome: 'Voltar', icone: '⬅️', pasta: nome, abrePasta: '' });
+
         for (const b of lista) {
           const el = document.createElement('button');
           el.dataset.id = b.id;
+          el.botao = b;
           const icone = document.createElement('span');
           icone.textContent = b.icone;
           el.append(icone, b.nome);
@@ -219,6 +223,11 @@
               movendo = null;
               return;
             }
+            if (el.botao.abrePasta !== undefined) {
+              pasta = el.botao.abrePasta;
+              pagina = 0;
+              return mostrar();
+            }
             navigator.vibrate?.(30);
             try {
               await api('/acao/' + b.id, 'POST');
@@ -235,22 +244,21 @@
         let pagina = 0, inicioX = 0;
         const porPagina = () => matchMedia('(orientation: landscape)').matches ? 8 : 9;
 
-        function mostrar() {
-          const n = porPagina();
-          const total = Math.ceil(grade.children.length / n);
-          pagina = (pagina + total) % total;
-          [...grade.children].forEach((el, i) =>
-            el.style.display = Math.floor(i / n) === pagina ? '' : 'none');
-        }
+        let pasta = '';
+        const naPasta = () => [...grade.children].filter(el => (el.botao.pasta || '') === pasta);
 
-        async function virar(direcao) {
-          if (grade.children.length <= porPagina()) return;
-          const lado = x => ({ opacity: 0, transform: `translateX(${x}px)` });
-          const meio = { opacity: 1, transform: 'translateX(0)' };
-          await grade.animate([meio, lado(-30 * direcao)], 90).finished;
+        function mostrar() {
+          const visiveis = naPasta();
+          const n = porPagina(), total = Math.ceil(visiveis.length / n) || 1;
+          pagina = (pagina + total) % total;
+          [...grade.children].forEach(el => el.hidden = true);
+          visiveis.forEach((el, i) => el.hidden = Math.floor(i / n) !== pagina);
+        }
+        function virar(direcao) {
+          if (naPasta().length <= porPagina()) return;
           pagina += direcao;
           mostrar();
-          grade.animate([lado(30 * direcao), meio], 120);
+          grade.animate([{ opacity: 0, transform: `translateX(${30 * direcao}px)` }, { opacity: 1, transform: 'none' }], 100);
         }
 
         grade.addEventListener('touchstart', e => inicioX = e.touches[0].clientX);
@@ -294,14 +302,6 @@
       }
     }
 
-    let versao;
-    setInterval(async () => {
-      try {
-        const { v } = await (await fetch('/versao', { cache: 'no-store' })).json();
-        if (versao && v !== versao) location.reload();
-        versao = v;
-      } catch { }
-    }, 2000);
     document.getElementById('cheia').onclick = () => document.documentElement.requestFullscreen();
     carregar();
 
