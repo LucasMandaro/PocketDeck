@@ -35,7 +35,7 @@ foreach ($k in $teclas) { $api::keybd_event($k, $api::MapVirtualKey($k, 0), 2, [
   if (b.abrir) {
     p = spawn('cmd', ['/c', `start "" "${b.abrir}"`], { windowsVerbatimArguments: true });
   } else {
-    
+
     const script = b.midia
       ? `(New-Object -ComObject WScript.Shell).SendKeys([string][char]${Number(b.midia)})`
       : '(New-Object -ComObject WScript.Shell).SendKeys($env:TECLAS)';
@@ -59,9 +59,10 @@ http.createServer((req, res) => {
         .map(n => fs.existsSync(arq(n)) ? fs.statSync(arq(n)).mtimeMs : 0);
       return responder(200, { v: v.join('-') });
     }
-    if (req.url === '/img/fundo.jpg') {
-      const imagem = fs.readFileSync(arq('img/fundo.jpg'));
-      res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+    const achou = req.url.match(/^\/img\/([\w-]+)\.(jpg|png|gif|webp)$/);
+    if (achou) {
+      const imagem = fs.readFileSync(arq(`img/${achou[1]}.${achou[2]}`));
+      res.writeHead(200, { 'Content-Type': 'image/' + achou[2].replace('jpg', 'jpeg') });
       return res.end(imagem);
     }
     if (Date.now() < bloqueadoAte) return responder(429, { erro: 'Aguarde um minuto' });
