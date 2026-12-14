@@ -99,11 +99,21 @@
     :fullscreen #cheia {
       display: none;
     }
+
+    #monitor {
+      width: fit-content;
+      margin-top: 12px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(17, 21, 30, .85);
+      font-variant-numeric: tabular-nums;
+    }
   </style>
 </head>
 
 <body>
   <div id="grade"></div>
+  <div id="monitor"></div>
   <footer><span id="status"></span><button id="cheia">Tela cheia</button></footer>
   <script>
     const status = document.getElementById('status');
@@ -255,6 +265,19 @@
     }, 2000);
     document.getElementById('cheia').onclick = () => document.documentElement.requestFullscreen();
     carregar();
+
+    async function monitorar() {
+      const el = document.getElementById('monitor');
+      if (localStorage.getItem('pin')) {
+        try {
+          const { cpu, gpu, ram } = await api('/status');
+          const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          el.textContent = `CPU ${cpu}% · GPU ${gpu}% · RAM ${ram}% · ${hora}`;
+        } catch { el.textContent = 'PC desconectado'; }
+      }
+      setTimeout(monitorar, 2000);
+    }
+    monitorar();
   </script>
 </body>
 

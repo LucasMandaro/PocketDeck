@@ -47,6 +47,31 @@ foreach ($k in $teclas) { $api::keybd_event($k, $api::MapVirtualKey($k, 0), 2, [
 
 let erros = 0, bloqueadoAte = 0;
 
+const lerCpu = () => os.cpus().reduce((t, { times }) => ({
+  parado: t.parado + times.idle,
+  total: t.total + times.user + times.nice + times.sys + times.idle + times.irq
+}), { parado: 0, total: 0 });
+
+let anterior = lerCpu(), cpu = 0;
+setInterval(() => {
+  const agora = lerCpu();
+  const total = agora.total - anterior.total;
+  if (total) cpu = Math.round(100 * (1 - (agora.parado - anterior.parado) / total));
+  anterior = agora;
+}, 2000);
+
+let gpu = null;
+function lerGpu() {
+  const script = "$s = (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine | Where-Object Name -like '*engtype_3D' | Measure-Object UtilizationPercentage -Sum).Sum; [int]$s";
+  require('child_process').execFile('powershell', ['-NoProfile', '-Command', script],
+    { windowsHide: true, timeout: 10000 }, (erro, saida) => {
+      const n = parseInt(saida, 10);
+      gpu = erro || Number.isNaN(n) ? null : Math.min(n, 100);
+      setTimeout(lerGpu, 3000);
+    });
+}
+lerGpu();
+
 http.createServer((req, res) => {
   const responder = (status, corpo, tipo = 'application/json') => {
     res.writeHead(status, { 'Content-Type': tipo + '; charset=utf-8' });
@@ -71,6 +96,8 @@ http.createServer((req, res) => {
       return responder(401, { erro: 'PIN incorreto' });
     }
     erros = 0;
+    if (req.url === '/status')
+      return responder(200, { cpu, gpu, ram: Math.round(100 * (1 - os.freemem() / os.totalmem())) });
     if (req.url === '/botoes')
       return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo }) =>
         ({ id, nome, icone, nomeAtivo, iconeAtivo })));
