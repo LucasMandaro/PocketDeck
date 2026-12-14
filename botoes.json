@@ -1,0 +1,15 @@
+[
+  { "id": "calc",    "nome": "Calculadora", "icone": "🧮", "abrir": "calc" },
+  { "id": "notas",   "nome": "Bloco de notas", "icone": "📝", "abrir": "notepad" },
+  { "id": "arquivos","nome": "Arquivos",    "icone": "📁", "abrir": "explorer" },
+  { "id": "tarefas", "nome": "Tarefas",     "icone": "📊", "teclas": "^+{ESC}" },
+  { "id": "cmd", "nome": "Terminal", "icone": "💻", "abrir": "cmd" },
+  { "id": "obs", "nome": "OBS Studio", "icone": "🎥", "abrir": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\OBS Studio" },
+  { "id": "discord", "nome": "Discord", "icone": "🎙️", "abrir": "C:\\Users\\Lucas\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Discord" },
+  { "id": "spotify", "nome": "Spotify", "icone": "🎧", "abrir": "C:\\Users\\Lucas\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Spotify" },
+  { "id": "transmitir", "nome": "Iniciar Transmissão", "icone": "📡", "nomeAtivo": "Parar Transmissão", "iconeAtivo": "🛑", "teclas": "^%+1" },
+  { "id": "gravar", "nome": "Iniciar Gravação", "icone": "🎬", "nomeAtivo": "Parar Gravação", "iconeAtivo": "⏹️", "teclas": "^%+2" },
+  { "id": "silenciar", "nome": "Silenciar Microfone OBS", "icone": "🎤","nomeAtivo": "Desilenciar Microfone OBS", "iconeAtivo": "🎙️", "teclas": "^%+3" },
+  { "id": "silenciarDiscord", "nome": "Mutar Discord", "icone": "🔇", "nomeAtivo": "Desmutar Discord", "iconeAtivo": "🔊", "atalho": [17, 16, 119] }
+
+]
