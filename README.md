@@ -7,6 +7,7 @@ Transforme um celular antigo em um deck para controlar o PC pelo navegador.
 - Botões para abrir programas e sites e enviar atalhos
 - Barra de volume
 - Monitor de CPU, GPU, RAM e relógio
+- Soundboard para tocar sons no PC e no microfone
 
 ## Requisitos
 
@@ -61,6 +62,26 @@ Os atalhos precisam ser iguais no `botoes.json` e no programa. Para mutar o Disc
 
 Se o programa estiver rodando como administrador, o atalho pode não funcionar.
 
+## Soundboard
+
+1. Coloque arquivos `.mp3` ou `.wav` na pasta `sons`, ao lado do `server.js`.
+2. Crie um botão no `botoes.json` com o nome exato do arquivo:
+
+```json
+{ "id": "grito", "nome": "FAAH", "icone": "😱", "som": "FAAH.mp3" }
+```
+
+Um toque toca o som, e outro toque enquanto ele toca, para.
+
+### Sair no microfone (Voicemeeter Banana)
+
+1. Toque um som e, no Windows, abra **Configurações > Sistema > Som > Volume do app e preferências do dispositivo**.
+2. Em **Windows PowerShell**, escolha como saída uma entrada virtual que não seja a padrão do PC, como **Voicemeeter AUX Input**.
+3. No Banana, ligue **A1** e **B1** na faixa dessa entrada, e **B1** na faixa do seu microfone.
+4. No Discord e no OBS, use o **Voicemeeter Output** como microfone.
+
+Se os outros não ouvirem no Discord, desative a supressão de ruído.
+
 ## Criar botões
 
 Cada botão tem um `id` único, um `nome`, um `icone` e **uma** destas ações:
@@ -71,6 +92,7 @@ Cada botão tem um `id` único, um `nome`, um `icone` e **uma** destas ações:
 | `teclas` | Atalho simples (`^` Ctrl, `+` Shift, `%` Alt) | `"^+{ESC}"` |
 | `atalho` | Códigos das teclas | `[17, 16, 119]` |
 | `midia` | Volume e reprodução (173, 174, 175, 179) | `179` |
+| `som` | Toca um arquivo de `sons` | `"FAAH.mp3"` |
 
 Para o botão alternar de aparência a cada toque, adicione `nomeAtivo` e `iconeAtivo`. Ele não lê o estado real do programa.
 

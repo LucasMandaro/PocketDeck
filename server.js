@@ -80,6 +80,24 @@ while ($null -ne [Console]::In.ReadLine()) {
   [Console]::WriteLine([int]$s)
 }`, r => { const n = parseInt(r, 10); gpu = Number.isNaN(n) ? null : Math.min(n, 100); });
 
+const som = ajudante(`
+Add-Type -AssemblyName PresentationCore
+$sons = @{}
+while ($null -ne ($linha = [Console]::In.ReadLine())) {
+  if ($linha -eq 'PARAR') { foreach ($p in $sons.Values) { $p.Stop() }; continue }
+  $arquivo = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($linha))
+  if (-not $sons.ContainsKey($arquivo)) {
+    $p = New-Object System.Windows.Media.MediaPlayer
+    $p.Open([Uri]$arquivo)
+    $sons[$arquivo] = $p
+  }
+    $p = $sons[$arquivo]
+  $tocando = $p.Position.Ticks -gt 0 -and
+    (-not $p.NaturalDuration.HasTimeSpan -or $p.Position -lt $p.NaturalDuration.TimeSpan)
+  $p.Stop()
+  if (-not $tocando) { $p.Play() }
+}`, () => { });
+
 const lerCpu = () => os.cpus().reduce((t, { times }) => ({
   parado: t.parado + times.idle,
   total: t.total + times.user + times.nice + times.sys + times.idle + times.irq
@@ -97,6 +115,8 @@ setInterval(() => {
 }, 3000);
 
 function executar(b) {
+  if (b.pararSom) return som('PARAR');
+  if (b.som) return som(Buffer.from(arq('sons/' + b.som)).toString('base64'));
   if (b.abrir)
     spawn('cmd', ['/c', `start "" "${b.abrir}"`], { windowsVerbatimArguments: true, windowsHide: true });
   else if (b.atalho || b.midia) controle('K ' + (b.atalho || [b.midia]).map(Number).join(','));

@@ -10,6 +10,7 @@
   { "id": "transmitir", "nome": "Iniciar Transmissão", "icone": "📡", "nomeAtivo": "Parar Transmissão", "iconeAtivo": "🛑", "teclas": "^%+1" },
   { "id": "gravar", "nome": "Iniciar Gravação", "icone": "🎬", "nomeAtivo": "Parar Gravação", "iconeAtivo": "⏹️", "teclas": "^%+2" },
   { "id": "silenciar", "nome": "Silenciar Microfone OBS", "icone": "🎤","nomeAtivo": "Desilenciar Microfone OBS", "iconeAtivo": "🎙️", "teclas": "^%+3" },
-  { "id": "silenciarDiscord", "nome": "Mutar Discord", "icone": "🔇", "nomeAtivo": "Desmutar Discord", "iconeAtivo": "🔊", "atalho": [17, 16, 119] }
+  { "id": "silenciarDiscord", "nome": "Mutar Discord", "icone": "🔇", "nomeAtivo": "Desmutar Discord", "iconeAtivo": "🔊", "atalho": [17, 16, 119] },
+  { "id": "grito", "nome": "FAAH", "icone": "😱", "som": "FAAH.mp3" }
 
 ]
