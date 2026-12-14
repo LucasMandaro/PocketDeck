@@ -13,19 +13,27 @@
     body {
       margin: 0;
       padding: 10px;
-      background-image: url('img/fundo.gif');
-      background-size: cover;
-      background-color: #1d2330;
-      background-position: center;
-      min-height: 100vh;
+      background: #1d2330;
       color: #f2f4f8;
       font-family: system-ui, sans-serif;
     }
 
-    button {
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: url('img/fundo.gif') center / cover;
+    }
+
+    button,
+    #caixaVolume,
+    #monitor {
       font: inherit;
       color: inherit;
       border-radius: 10px;
+      background: rgba(8, 18, 32, .5);
+      border: 1px solid rgba(80, 220, 255, .6);
     }
 
     #painel {
@@ -36,23 +44,27 @@
     #grade {
       flex: 1;
       min-width: 0;
-      min-height: 0;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(3, 1fr);
       gap: 12px;
-    }
-
-    #grade,
-    #grade button {
+      align-content: start;
       touch-action: none;
     }
 
     #grade button {
       aspect-ratio: 1;
       font-size: 13px;
+      touch-action: none;
       user-select: none;
       -webkit-user-select: none;
+    }
+
+    #grade button:active {
+      background: rgba(80, 220, 255, .35);
+    }
+
+    #grade button.movendo {
+      outline: 3px solid #ffd54a;
     }
 
     #grade span {
@@ -60,30 +72,9 @@
       font-size: 36px;
     }
 
-    #caixaVolume,
-    #grade button,
-    #monitor,
-    #cheia {
-      background: rgba(8, 18, 32, .35);
-      border: 1px solid rgba(80, 220, 255, .6);
-      box-shadow: inset 0 0 12px rgba(80, 220, 255, .2);
-      text-shadow: 0 1px 4px #000;
-    }
-
-    #grade button:active {
-      background: rgba(80, 220, 255, .3);
-      transform: scale(.95);
-    }
-
-    #grade button.movendo {
-      outline: 3px solid #ffd54a;
-      opacity: .7;
-    }
-
     #caixaVolume {
       width: 70px;
       padding: 10px;
-      border-radius: 10px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -92,51 +83,33 @@
     }
 
     #volume {
-      -webkit-appearance: none;
-      appearance: none;
       writing-mode: vertical-lr;
       direction: rtl;
       flex: 1;
-      width: 36px;
+      width: 44px;
       height: 0;
+      min-height: 160px;
       margin: 0;
-      border-radius: 6px;
       touch-action: none;
-      background: linear-gradient(to top,
-          rgba(80, 220, 255, .75) var(--v, 0%),
-          rgba(255, 255, 255, .1) var(--v, 0%));
-    }
-
-    #volume::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 36px;
-      height: 8px;
-      border-radius: 4px;
-      background: #fff;
-      box-shadow: 0 0 10px #50dcff;
+      accent-color: #50dcff;
     }
 
     #monitor {
       width: fit-content;
       margin-top: 12px;
       padding: 8px 14px;
-      border-radius: 12px;
       font-variant-numeric: tabular-nums;
     }
 
-    footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 16px;
-      margin-bottom: 60px;
+    #status {
+      display: block;
+      margin-top: 8px;
     }
 
     #cheia {
       position: fixed;
       right: 12px;
       bottom: 12px;
-      z-index: 100;
       padding: 10px 14px;
     }
 
@@ -145,29 +118,29 @@
     }
 
     @media (orientation: landscape) {
-  #painel {
-    height: calc(100vh - 80px);
-  }
+      #painel {
+        height: calc(100vh - 80px);
+      }
 
-  #grade {
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-  }
+      #grade {
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+      }
 
-  #grade button {
-    aspect-ratio: auto;
-    min-height: 0;
-    overflow: hidden;
-  }
+      #grade button {
+        aspect-ratio: auto;
+        min-height: 0;
+        overflow: hidden;
+      }
 
-  #grade span {
-    font-size: 28px;
-  }
+      #grade span {
+        font-size: 28px;
+      }
 
-  footer {
-    margin: 0;
-  }
-}
+      #volume {
+        min-height: 0;
+      }
+    }
   </style>
 </head>
 

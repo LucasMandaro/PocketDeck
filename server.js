@@ -11,84 +11,41 @@ const arq = n => path.join(__dirname, n);
 if (!fs.existsSync(arq('pin.txt')))
   fs.writeFileSync(arq('pin.txt'), String(crypto.randomInt(100000, 1000000)));
 const PIN = fs.readFileSync(arq('pin.txt'), 'utf8').trim();
-
-
 const botoes = () => JSON.parse(fs.readFileSync(arq('botoes.json'), 'utf8'));
 
-function executar(b) {
-  if (b.atalho) {
-    const teclas = b.atalho.map(Number).join(',');
-    const script = `
-$api = Add-Type -Name Teclado -Namespace Deck -PassThru -MemberDefinition '
-[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, System.UIntPtr e);
-[DllImport("user32.dll")] public static extern uint MapVirtualKey(uint c, uint t);'
-$teclas = @(${teclas})
-foreach ($k in $teclas) { $api::keybd_event($k, $api::MapVirtualKey($k, 0), 0, [UIntPtr]::Zero) }
-Start-Sleep -Milliseconds 100
-[array]::Reverse($teclas)
-foreach ($k in $teclas) { $api::keybd_event($k, $api::MapVirtualKey($k, 0), 2, [UIntPtr]::Zero) }`;
-    spawn('powershell', ['-NoProfile', '-EncodedCommand',
-      Buffer.from(script, 'utf16le').toString('base64')]);
-    return;
-  }
+
+function ajudante(script, aoResponder) {
   let p;
-  if (b.abrir) {
-    p = spawn('cmd', ['/c', `start "" "${b.abrir}"`], { windowsVerbatimArguments: true });
-  } else {
-
-    const script = b.midia
-      ? `(New-Object -ComObject WScript.Shell).SendKeys([string][char]${Number(b.midia)})`
-      : '(New-Object -ComObject WScript.Shell).SendKeys($env:TECLAS)';
-    p = spawn('powershell', ['-NoProfile', '-Command', script],
-      { env: { ...process.env, TECLAS: b.teclas || '' } });
-  }
-  p.on('error', e => console.error('Falha ao executar:', e.message));
+  const iniciar = () => {
+    p = spawn('powershell', ['-NoProfile', '-EncodedCommand',
+      Buffer.from("$ProgressPreference='SilentlyContinue'\n" + script, 'utf16le').toString('base64')],
+      { windowsHide: true });
+    p.stdout.on('data', d => aoResponder(String(d).trim().split(/\s+/).pop()));
+    p.stderr.on('data', d => console.error(String(d)));
+    p.stdin.on('error', () => { });
+    p.on('error', e => console.error(e.message));
+    p.on('exit', () => setTimeout(iniciar, 2000));
+  };
+  iniciar();
+  return linha => p.stdin.write(linha + '\n');
 }
 
-let erros = 0, bloqueadoAte = 0;
+let volume = null, gpu = null;
 
-const lerCpu = () => os.cpus().reduce((t, { times }) => ({
-  parado: t.parado + times.idle,
-  total: t.total + times.user + times.nice + times.sys + times.idle + times.irq
-}), { parado: 0, total: 0 });
-
-let anterior = lerCpu(), cpu = 0;
-setInterval(() => {
-  const agora = lerCpu();
-  const total = agora.total - anterior.total;
-  if (total) cpu = Math.round(100 * (1 - (agora.parado - anterior.parado) / total));
-  anterior = agora;
-}, 2000);
-
-let gpu = null;
-function lerGpu() {
-  const script = "$s = (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine | Where-Object Name -like '*engtype_3D' | Measure-Object UtilizationPercentage -Sum).Sum; [int]$s";
-  require('child_process').execFile('powershell', ['-NoProfile', '-Command', script],
-    { windowsHide: true, timeout: 10000 }, (erro, saida) => {
-      const n = parseInt(saida, 10);
-      gpu = erro || Number.isNaN(n) ? null : Math.min(n, 100);
-      setTimeout(lerGpu, 3000);
-    });
-}
-lerGpu();
-
-const codigoAudio = `
+const controle = ajudante(`
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IVol {
-  void a(); void b(); void c(); void d();
-  void Set(float v, Guid g);
-  void e();
-  void Get(out float v);
-}
+interface IVol { void a(); void b(); void c(); void d(); void Set(float v, Guid g); void e(); void Get(out float v); }
 [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IDev { void Activate(ref Guid id, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
 [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IEnum { void a(); void GetDefault(int fluxo, int papel, out IDev d); }
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerador {}
-public static class Audio {
+public static class Pc {
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+  [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint c, uint t);
   static IVol Vol() {
     IDev d; ((IEnum)new Enumerador()).GetDefault(0, 1, out d);
     Guid id = typeof(IVol).GUID; object o; d.Activate(ref id, 23, IntPtr.Zero, out o);
@@ -98,20 +55,58 @@ public static class Audio {
   public static int Get() { float v; Vol().Get(out v); return (int)Math.Round(v * 100); }
 }
 '@
+$shell = New-Object -ComObject WScript.Shell
+function tecla($k, $f) { [Pc]::keybd_event($k, [Pc]::MapVirtualKey($k, 0), $f, [UIntPtr]::Zero) }
 while ($null -ne ($linha = [Console]::In.ReadLine())) {
-  if ($linha -ne '?') { [Audio]::Set([int]$linha) }
-  [Console]::WriteLine([Audio]::Get())
-}`;
+  try {
+    $tipo, $valor = $linha -split ' ', 2
+    if ($tipo -eq 'V') { [Pc]::Set([int]$valor) }
+    elseif ($tipo -eq 'S') { $shell.SendKeys($valor) }
+    elseif ($tipo -eq 'K') {
+      $t = @($valor -split ',' | ForEach-Object { [byte]$_ })
+      foreach ($k in $t) { tecla $k 0 }
+      Start-Sleep -Milliseconds 40
+      [array]::Reverse($t)
+      foreach ($k in $t) { tecla $k 2 }
+    }
+    elseif ($tipo -eq '?') { [Console]::WriteLine([Pc]::Get()) }
+  } catch { [Console]::Error.WriteLine($_.Exception.Message) }
+}`, r => { const n = parseInt(r, 10); if (!Number.isNaN(n)) volume = n; });
+
+const lerGpu = ajudante(`
+while ($null -ne [Console]::In.ReadLine()) {
+  $s = (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "Name LIKE '%engtype_3D'" |
+    Measure-Object UtilizationPercentage -Sum).Sum
+  [Console]::WriteLine([int]$s)
+}`, r => { const n = parseInt(r, 10); gpu = Number.isNaN(n) ? null : Math.min(n, 100); });
+
+const lerCpu = () => os.cpus().reduce((t, { times }) => ({
+  parado: t.parado + times.idle,
+  total: t.total + times.user + times.nice + times.sys + times.idle + times.irq
+}), { parado: 0, total: 0 });
+let anterior = lerCpu(), cpu = 0, ultimoPedido = 0;
 
 
-const audio = spawn('powershell', ['-NoProfile', '-EncodedCommand',
-  Buffer.from(codigoAudio, 'utf16le').toString('base64')], { windowsHide: true });
-let volume = null;
-audio.stdout.on('data', d => {
-  const n = parseInt(String(d).trim().split(/\s+/).pop(), 10);
-  if (!Number.isNaN(n)) volume = n;
-});
-audio.stderr.on('data', d => console.error('Volume:', String(d)));
+setInterval(() => {
+  if (Date.now() - ultimoPedido > 8000) return;
+  const agora = lerCpu();
+  const total = agora.total - anterior.total;
+  if (total) cpu = Math.round(100 * (1 - (agora.parado - anterior.parado) / total));
+  anterior = agora;
+  lerGpu('g');
+}, 3000);
+
+function executar(b) {
+  if (b.abrir)
+    spawn('cmd', ['/c', `start "" "${b.abrir}"`], { windowsVerbatimArguments: true, windowsHide: true });
+  else if (b.atalho || b.midia) controle('K ' + (b.atalho || [b.midia]).map(Number).join(','));
+  else if (b.teclas) controle('S ' + b.teclas);
+}
+
+const versao = () => ['index.html', 'botoes.json', 'img/fundo.gif']
+  .map(n => fs.existsSync(arq(n)) ? fs.statSync(arq(n)).mtimeMs : 0).join('-');
+
+let erros = 0, bloqueadoAte = 0;
 
 http.createServer((req, res) => {
   const responder = (status, corpo, tipo = 'application/json') => {
@@ -120,16 +115,11 @@ http.createServer((req, res) => {
   };
   try {
     if (req.url === '/') return responder(200, fs.readFileSync(arq('index.html'), 'utf8'), 'text/html');
-    if (req.url === '/versao') {
-      const v = ['index.html', 'botoes.json', 'img/fundo.jpg']
-        .map(n => fs.existsSync(arq(n)) ? fs.statSync(arq(n)).mtimeMs : 0);
-      return responder(200, { v: v.join('-') });
-    }
-    const achou = req.url.match(/^\/img\/([\w-]+)\.(jpg|png|gif|webp)$/);
-    if (achou) {
-      const imagem = fs.readFileSync(arq(`img/${achou[1]}.${achou[2]}`));
-      res.writeHead(200, { 'Content-Type': 'image/' + achou[2].replace('jpg', 'jpeg') });
-      return res.end(imagem);
+    const img = req.url.match(/^\/img\/([\w-]+)\.(jpg|png|gif|webp)$/);
+    if (img) {
+      const dados = fs.readFileSync(arq(`img/${img[1]}.${img[2]}`));
+      res.writeHead(200, { 'Content-Type': 'image/' + img[2].replace('jpg', 'jpeg') });
+      return res.end(dados);
     }
     if (Date.now() < bloqueadoAte) return responder(429, { erro: 'Aguarde um minuto' });
     if (req.headers['x-pin'] !== PIN) {
@@ -139,12 +129,14 @@ http.createServer((req, res) => {
     erros = 0;
     const vol = req.url.match(/^\/volume\/(\d{1,3})$/);
     if (req.method === 'POST' && vol) {
-      audio.stdin.write(Math.min(Number(vol[1]), 100) + '\n');
+      controle('V ' + Math.min(Number(vol[1]), 100));
       return responder(200, { ok: true });
     }
     if (req.url === '/status') {
-      audio.stdin.write('?\n');
-      return responder(200, { cpu, gpu, ram: Math.round(100 * (1 - os.freemem() / os.totalmem())) });
+      ultimoPedido = Date.now();
+      controle('?');
+      const ram = Math.round(100 * (1 - os.freemem() / os.totalmem()));
+      return responder(200, { cpu, gpu, ram, volume, versao: versao() });
     }
     if (req.url === '/botoes')
       return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo }) =>
