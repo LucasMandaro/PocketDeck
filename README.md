@@ -8,6 +8,8 @@ Transforme um celular antigo em um deck para controlar o PC pelo navegador.
 - Barra de volume
 - Monitor de CPU, GPU, RAM e relógio
 - Soundboard para tocar sons no PC e no microfone
+- Pastas de botões
+- Tela de descanso com relógio
 
 ## Requisitos
 
@@ -92,17 +94,18 @@ Cada botão tem um `id` único, um `nome`, um `icone` e **uma** destas ações:
 | `teclas` | Atalho simples (`^` Ctrl, `+` Shift, `%` Alt) | `"^+{ESC}"` |
 | `atalho` | Códigos das teclas | `[17, 16, 119]` |
 | `midia` | Volume e reprodução (173, 174, 175, 179) | `179` |
-| `som` | Toca um arquivo de `sons` | `"FAAH.mp3"` |
+| `som` | Toca um arquivo da pasta `sons` | `"aplausos.mp3"` |
+| `abrePasta` | Abre uma pasta de botões | `"SoundBoard"` |
 
 Para o botão alternar de aparência a cada toque, adicione `nomeAtivo` e `iconeAtivo`. Ele não lê o estado real do programa.
 
 ## Pastas
 
-Um botão com `abrePasta` abre uma pasta, e os botões com o mesmo nome em `pasta` aparecem dentro dela:
+Os botões com o mesmo nome em `pasta` aparecem dentro da pasta aberta por `abrePasta`:
 
 ```json
 { "id": "soundboard", "nome": "SoundBoard", "icone": "🎛️", "abrePasta": "SoundBoard" },
-{ "id": "grito", "nome": "FAAH", "icone": "😱", "som": "FAAH.mp3", "pasta": "SoundBoard" }"SoundBoard" }
+{ "id": "grito", "nome": "FAAH", "icone": "😱", "som": "FAAH.mp3", "pasta": "SoundBoard" }
 ```
 
 O botão **Voltar** é criado automaticamente.
@@ -111,6 +114,7 @@ O botão **Voltar** é criado automaticamente.
 
 - Segure um botão e toque em outro lugar para mudar a ordem.
 - Deslize para os lados para trocar de página.
+- Depois de 2 minutos sem toques, aparece um relógio. Toque na tela para voltar.
 - Para a tela não apagar durante o carregamento, ative **Permanecer ativo** nas opções do desenvolvedor.
 - Para trocar o fundo, substitua `img/fundo.gif` (ou altere o nome no `index.html`).
 

@@ -141,6 +141,22 @@
         min-height: 0;
       }
     }
+
+    #descanso {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      color: #2b7f99;
+      font: 22vw monospace;
+    }
+
+    #descanso[hidden] {
+      display: none;
+    }
   </style>
 </head>
 
@@ -154,6 +170,7 @@
   </div>
   <div id="monitor"></div>
   <footer><span id="status"></span><button id="cheia">Tela cheia</button></footer>
+  <div id="descanso" hidden></div>
   <script>
     const status = document.getElementById('status');
     let pin = localStorage.getItem('pin') || '';
@@ -336,6 +353,20 @@
       barra.style.setProperty('--v', barra.value + '%');
       document.getElementById('nivel').textContent = barra.value + '%';
     }
+
+    const descanso = document.getElementById('descanso');
+    const TEMPO = 2 * 60 * 1000;
+    let ultimoToque = Date.now();
+
+    setInterval(() => {
+      if (Date.now() - ultimoToque < TEMPO) return;
+      descanso.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      descanso.hidden = false;
+    }, 1000);
+
+    addEventListener('pointerdown', () => ultimoToque = Date.now());
+    addEventListener('pointermove', () => ultimoToque = Date.now());
+    descanso.onclick = () => descanso.hidden = true;
   </script>
 </body>
 
