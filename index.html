@@ -13,7 +13,7 @@
     body {
       margin: 0;
       padding: 10px;
-      background: #1d2330;
+      background: #1a0f2b;
       color: #f2f4f8;
       font-family: system-ui, sans-serif;
     }
@@ -32,8 +32,8 @@
       font: inherit;
       color: inherit;
       border-radius: 10px;
-      background: rgba(8, 18, 32, .5);
-      border: 1px solid rgba(80, 220, 255, .6);
+      background: rgba(35, 12, 60, .55);
+      border: 1px solid rgba(180, 110, 255, .7);
     }
 
     #painel {
@@ -60,7 +60,7 @@
     }
 
     #grade button:active {
-      background: rgba(80, 220, 255, .35);
+      background: rgba(180, 110, 255, .4);
     }
 
     #grade button.movendo {
@@ -91,7 +91,7 @@
       min-height: 160px;
       margin: 0;
       touch-action: none;
-      accent-color: #50dcff;
+      accent-color: #b46eff;
     }
 
     #monitor {
@@ -115,6 +115,64 @@
 
     :fullscreen #cheia {
       display: none;
+    }
+
+    #descanso {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: #0d0517;
+      color: #c99cff;
+      font: 6vw monospace;
+      text-align: center;
+    }
+
+    #descanso[hidden] {
+      display: none;
+    }
+
+    #dHora {
+      font-size: min(16vw, 24vh);
+    }
+
+    #medidores {
+      display: flex;
+      gap: 4vw;
+    }
+
+    #medidores svg {
+      width: min(26vw, 190px);
+    }
+
+    #medidores path {
+      fill: none;
+      stroke: #2e1a47;
+      stroke-width: 9;
+    }
+
+    #medidores path.uso {
+      stroke: #b46eff;
+    }
+
+    #medidores text {
+      fill: #fff;
+      text-anchor: middle;
+      font: 14px monospace;
+    }
+
+    #dIcone {
+      width: 64px;
+      height: 64px;
+    }
+
+    #dApp {
+      color: #fff;
+      font-size: 16px;
     }
 
     @media (orientation: landscape) {
@@ -141,22 +199,6 @@
         min-height: 0;
       }
     }
-
-    #descanso {
-      position: fixed;
-      inset: 0;
-      z-index: 200;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #000;
-      color: #2b7f99;
-      font: 22vw monospace;
-    }
-
-    #descanso[hidden] {
-      display: none;
-    }
   </style>
 </head>
 
@@ -170,7 +212,12 @@
   </div>
   <div id="monitor"></div>
   <footer><span id="status"></span><button id="cheia">Tela cheia</button></footer>
-  <div id="descanso" hidden></div>
+  <div id="descanso" hidden>
+    <div id="dHora"></div>
+    <div id="medidores"></div>
+    <img id="dIcone" alt="" hidden>
+    <div id="dApp"></div>
+  </div>
   <script>
     const status = document.getElementById('status');
     let pin = localStorage.getItem('pin') || '';
@@ -181,6 +228,20 @@
       if (r.status === 401) { localStorage.removeItem('pin'); pin = ''; }
       if (!r.ok) throw new Error(dados.erro);
       return dados;
+    }
+
+    const arco = 'M10 50 A40 40 0 0 1 90 50';
+    document.getElementById('medidores').innerHTML = ['CPU', 'GPU', 'RAM'].map(n => `
+  <svg viewBox="0 0 100 68">
+    <path d="${arco}"/>
+    <path class="uso" id="arco${n}" d="${arco}" pathLength="100" stroke-dasharray="0 100"/>
+    <text id="valor${n}" x="50" y="48">--</text>
+    <text x="50" y="66">${n}</text>
+  </svg>`).join('');
+
+    function medidor(nome, v) {
+      document.getElementById('arco' + nome).setAttribute('stroke-dasharray', `${v ?? 0} 100`);
+      document.getElementById('valor' + nome).textContent = v == null ? '--' : v + '%';
     }
 
     async function carregar() {
@@ -326,7 +387,14 @@
       const el = document.getElementById('monitor');
       if (localStorage.getItem('pin')) {
         try {
-          const { cpu, gpu, ram, volume } = await api('/status');
+          const { cpu, gpu, ram, volume, app, icone } = await api('/status');
+          medidor('CPU', cpu);
+          medidor('GPU', gpu);
+          medidor('RAM', ram);
+          document.getElementById('dApp').textContent = app;
+          const img = document.getElementById('dIcone');
+          img.hidden = !icone;
+          if (icone) img.src = 'data:image/png;base64,' + icone;
           if (volume != null && Date.now() - mexeuEm > 3000) {
             barra.value = volume;
             pintarVolume();
@@ -359,9 +427,9 @@
     let ultimoToque = Date.now();
 
     setInterval(() => {
-      if (Date.now() - ultimoToque < TEMPO) return;
-      descanso.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-      descanso.hidden = false;
+      document.getElementById('dHora').textContent =
+        new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      if (Date.now() - ultimoToque >= TEMPO) descanso.hidden = false;
     }, 1000);
 
     addEventListener('pointerdown', () => ultimoToque = Date.now());

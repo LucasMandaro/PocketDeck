@@ -98,6 +98,28 @@ while ($null -ne ($linha = [Console]::In.ReadLine())) {
   if (-not $tocando) { $p.Play() }
 }`, () => { });
 
+let app = '';
+const arqIcone = path.join(os.tmpdir(), 'pocketdeck-icone.png');
+const lerApp = ajudante(`
+Add-Type -AssemblyName System.Drawing
+$api = Add-Type -Name Janela -Namespace Deck -PassThru -MemberDefinition '
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint id);'
+$destino = '${arqIcone.replace(/'/g, "''")}'
+$ultimo = $null
+while ($null -ne [Console]::In.ReadLine()) {
+  $idp = [uint32]0
+  [void]$api::GetWindowThreadProcessId($api::GetForegroundWindow(), [ref]$idp)
+  $p = Get-Process -Id $idp -ErrorAction SilentlyContinue
+  $nome = if ($p.Description) { $p.Description } elseif ($p) { $p.ProcessName } else { '-' }
+  if ($p.Path -ne $ultimo) {
+    $ultimo = $p.Path
+    try { [System.Drawing.Icon]::ExtractAssociatedIcon($p.Path).ToBitmap().Save($destino, [System.Drawing.Imaging.ImageFormat]::Png) }
+    catch { Remove-Item $destino -ErrorAction SilentlyContinue }
+  }
+  [Console]::WriteLine([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($nome)))
+}`, r => { app = Buffer.from(r, 'base64').toString('utf8'); });
+
 const lerCpu = () => os.cpus().reduce((t, { times }) => ({
   parado: t.parado + times.idle,
   total: t.total + times.user + times.nice + times.sys + times.idle + times.irq
@@ -156,7 +178,9 @@ http.createServer((req, res) => {
       ultimoPedido = Date.now();
       controle('?');
       const ram = Math.round(100 * (1 - os.freemem() / os.totalmem()));
-      return responder(200, { cpu, gpu, ram, volume, versao: versao() });
+      lerApp('a');
+      const icone = fs.existsSync(arqIcone) ? fs.readFileSync(arqIcone, 'base64') : '';
+      return responder(200, { cpu, gpu, ram, volume, app, icone, versao: versao() });
     }
     if (req.url === '/botoes')
       return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta }) =>

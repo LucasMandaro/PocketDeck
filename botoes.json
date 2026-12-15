@@ -12,6 +12,8 @@
   { "id": "silenciar", "nome": "Silenciar Microfone OBS", "icone": "🎤","nomeAtivo": "Desilenciar Microfone OBS", "iconeAtivo": "🎙️", "teclas": "^%+3" },
   { "id": "silenciarDiscord", "nome": "Mutar Discord", "icone": "🔇", "nomeAtivo": "Desmutar Discord", "iconeAtivo": "🔊", "atalho": [17, 16, 119] },
   { "id": "soundboard", "nome": "SoundBoard", "icone": "🎛️", "abrePasta": "SoundBoard"},
-  { "id": "grito", "nome": "FAAH", "icone": "😱", "som": "FAAH.mp3", "pasta": "SoundBoard" }
+  { "id": "grito", "nome": "FAAH", "icone": "😱", "som": "FAAH.mp3", "pasta": "SoundBoard" },
+  { "id": "Setembro", "nome": "Setembro vai entrar o grosso", "icone": "🦑", "som": "SetembroGrosso.mp3", "pasta": "SoundBoard"},
+  { "id": "dexter", "nome": "Dexter Sus", "icone": "🩸", "som": "DexterSUS.mp3", "pasta": "SoundBoard" }
 
 ]
