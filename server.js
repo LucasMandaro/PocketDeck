@@ -148,6 +148,8 @@ function executar(b) {
 const versao = () => ['index.html', 'botoes.json', 'img/fundo.gif']
   .map(n => fs.existsSync(arq(n)) ? fs.statSync(arq(n)).mtimeMs : 0).join('-');
 
+let celular = null;
+
 let erros = 0, bloqueadoAte = 0;
 
 http.createServer((req, res) => {
@@ -169,6 +171,20 @@ http.createServer((req, res) => {
       return responder(401, { erro: 'PIN incorreto' });
     }
     erros = 0;
+
+    if (req.method === 'POST' && req.url === '/celular') {
+      let corpo = '';
+      req.on('data', d => { corpo += d; if (corpo.length > 2000) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const b = JSON.parse(corpo);
+          celular = { nivel: b.percentage, temp: b.temperature, carregando: b.plugged !== 'UNPLUGGED', em: Date.now() };
+        } catch { }
+        responder(200, { ok: true });
+      });
+      return;
+    }
+
     const vol = req.url.match(/^\/volume\/(\d{1,3})$/);
     if (req.method === 'POST' && vol) {
       controle('V ' + Math.min(Number(vol[1]), 100));
@@ -180,7 +196,7 @@ http.createServer((req, res) => {
       const ram = Math.round(100 * (1 - os.freemem() / os.totalmem()));
       lerApp('a');
       const icone = fs.existsSync(arqIcone) ? fs.readFileSync(arqIcone, 'base64') : '';
-      return responder(200, { cpu, gpu, ram, volume, app, icone, versao: versao() });
+      return responder(200, { cpu, gpu, ram, volume, app, icone, versao: versao(), celular: celular && Date.now() - celular.em < 30000 ? celular : null, });
     }
     if (req.url === '/botoes')
       return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta }) =>

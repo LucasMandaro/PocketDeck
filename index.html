@@ -175,6 +175,20 @@
       font-size: 16px;
     }
 
+    #bateria {
+      position: fixed;
+      top: 8px;
+      right: 8px;
+      z-index: 300;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font: 13px monospace;
+      color: #fff;
+      background: rgba(35, 12, 60, .75);
+      border: 1px solid rgba(180, 110, 255, .7);
+      pointer-events: none;
+    }
+
     @media (orientation: landscape) {
       #painel {
         height: calc(100vh - 80px);
@@ -218,6 +232,7 @@
     <img id="dIcone" alt="" hidden>
     <div id="dApp"></div>
   </div>
+  <div id="bateria" hidden></div>
   <script>
     const status = document.getElementById('status');
     let pin = localStorage.getItem('pin') || '';
@@ -383,11 +398,14 @@
     document.getElementById('cheia').onclick = () => document.documentElement.requestFullscreen();
     carregar();
 
+    const iconeBateria = c => c.carregando ? '⚡' : c.nivel <= 15 ? '⚠️' : '🔋';
+    const textoCelular = c => `${iconeBateria(c)} ${c.nivel}% · ${Math.round(c.temp)}°C`;
+
     async function monitorar() {
       const el = document.getElementById('monitor');
       if (localStorage.getItem('pin')) {
         try {
-          const { cpu, gpu, ram, volume, app, icone } = await api('/status');
+          const { cpu, gpu, ram, volume, app, icone, celular } = await api('/status');
           medidor('CPU', cpu);
           medidor('GPU', gpu);
           medidor('RAM', ram);
@@ -401,6 +419,12 @@
           }
           const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
           el.textContent = `CPU ${cpu}% · GPU ${gpu}% · RAM ${ram}% · ${hora}`;
+          const bat = document.getElementById('bateria');
+          bat.hidden = !celular;
+          if (celular) {
+            bat.textContent = textoCelular(celular);
+            bat.style.borderColor = !celular.carregando && celular.nivel <= 15 ? '#ff5c5c' : '';
+          }
         } catch { el.textContent = 'PC desconectado'; }
       }
       setTimeout(monitorar, 2000);

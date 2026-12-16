@@ -9,7 +9,8 @@ Transforme um celular antigo em um deck para controlar o PC pelo navegador.
 - Monitor de CPU, GPU, RAM e relógio
 - Soundboard para tocar sons no PC e no microfone
 - Pastas de botões
-- Tela de descanso com relógio
+- Tela de descanso com relógio, medidores e o app em uso
+- Bateria e temperatura do celular
 
 ## Requisitos
 
@@ -110,14 +111,37 @@ Os botões com o mesmo nome em `pasta` aparecem dentro da pasta aberta por `abre
 
 O botão **Voltar** é criado automaticamente.
 
+## Bateria e temperatura do celular
+
+O navegador não informa a temperatura, então os dados vêm do **Termux**, que roda um script no celular e envia as informações para o PC.
+
+1. Instale o **Termux** e o **Termux:API** pelo [F-Droid](https://f-droid.org). A versão da Play Store está desatualizada e não funciona junto com o Termux:API.
+2. Nas configurações do Android, deixe o Termux e o Termux:API **sem restrições de bateria** e com **início automático** (em celulares Xiaomi isso é necessário).
+3. No Termux, rode `pkg install termux-api curl`.
+4. Crie o script, trocando `SEU_PIN` pelo PIN do deck e `IP_DO_PC` pelo endereço mostrado no terminal do PC:
+
+```bash
+cat > celular.sh <<'EOF'
+termux-wake-lock
+while true; do
+  curl -s -m 5 -X POST -H "x-pin: SEU_PIN" -d "$(termux-battery-status)" http://IP_DO_PC:3000/celular > /dev/null
+  sleep 10
+done
+EOF
+```
+
+5. Rode `bash celular.sh` e deixe o Termux aberto.
+
+A bateria aparece no canto superior direito, nas duas telas, e some se o script parar. Se `termux-battery-status` ficar parado, abra o app Termux:API uma vez e confira as permissões do item 2.
+
 ## No celular
 
 - Segure um botão e toque em outro lugar para mudar a ordem.
 - Deslize para os lados para trocar de página.
-- Depois de 2 minutos sem toques, aparece um relógio. Toque na tela para voltar.
+- Depois de 2 minutos sem toques, aparece a tela de descanso. Toque na tela para voltar.
 - Para a tela não apagar durante o carregamento, ative **Permanecer ativo** nas opções do desenvolvedor.
 - Para trocar o fundo, substitua `img/fundo.gif` (ou altere o nome no `index.html`).
 
 ## Segurança
 
-Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt`.
+Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt` nem o script do Termux com o PIN.
