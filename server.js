@@ -120,6 +120,80 @@ while ($null -ne [Console]::In.ReadLine()) {
   [Console]::WriteLine([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($nome)))
 }`, r => { app = Buffer.from(r, 'base64').toString('utf8'); });
 
+let musica = null;
+let ultimoErroCapa = '';
+const arqCapa = path.join(os.tmpdir(), 'pocketdeck-capa.bin');
+try { fs.unlinkSync(arqCapa); } catch { }
+const lerMusica = ajudante(`
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+  $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -like 'IAsyncOperation*' })[0]
+function Aguardar($op, $tipo) {
+  $t = $asTask.MakeGenericMethod($tipo).Invoke($null, @($op))
+  $t.Wait(-1) | Out-Null
+  $t.Result
+}
+$lerFluxo = [System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object {
+  $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IInputStream' } | Select-Object -First 1
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType=WindowsRuntime]
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType=WindowsRuntime]
+[void][Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType=WindowsRuntime]
+$gerente = Aguardar ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$destino = '${arqCapa.replace(/'/g, "''")}'
+$erroCapa = '';
+$ultimo = ''; $versaoCapa = 0; $temCapa = $false; $tentativas = 0
+while ($null -ne [Console]::In.ReadLine()) {
+  $r = @{ ok = $false }
+  try {
+    $s = $gerente.GetCurrentSession()
+    if ($s) {
+      $p = Aguardar ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+      $info = $s.GetPlaybackInfo()
+      $linha = $s.GetTimelineProperties()
+      $chave = "$($p.Title)|$($p.Artist)|$($s.SourceAppUserModelId)"
+      if ($chave -ne $ultimo) {
+        $ultimo = $chave
+        $temCapa = $false; $tentativas = 5
+        Remove-Item $destino -ErrorAction SilentlyContinue
+        $versaoCapa++
+      }
+      if (-not $temCapa -and $tentativas -gt 0) {
+        $tentativas--
+        try {
+          if ($p.Thumbnail) {
+            $fluxo = Aguardar ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+            $ms = New-Object System.IO.MemoryStream
+            $lerFluxo.Invoke($null, @($fluxo)).CopyTo($ms)
+            if ($ms.Length -gt 0) {
+              [IO.File]::WriteAllBytes($destino, $ms.ToArray())
+              $temCapa = $true; $versaoCapa++
+            }
+          }else { $erroCapa = 'sem Thumbnail' }
+        } catch { $erroCapa = $_.Exception.Message}
+      }
+            $dur = [int]$linha.EndTime.TotalSeconds
+      $pos = $linha.Position.TotalSeconds
+      if ($info.PlaybackStatus -eq 'Playing') { $pos += ([DateTimeOffset]::Now - $linha.LastUpdatedTime).TotalSeconds }
+      if ($dur -gt 0) { $pos = [Math]::Min($pos, $dur) }
+      $pos = [Math]::Max(0, $pos)
+      $r = @{ ok = $true; titulo = $p.Title; artista = $p.Artist
+        tocando = ($info.PlaybackStatus -eq 'Playing')
+        pos = [int]$pos; dur = $dur
+        capa = $versaoCapa; temCapa = $temCapa; erroCapa = $erroCapa }
+    }
+  } catch { [Console]::Error.WriteLine($_.Exception.Message) }
+  [Console]::WriteLine([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($r | ConvertTo-Json -Compress))))
+}`, r => {
+  try {
+    const m = JSON.parse(Buffer.from(r, 'base64').toString('utf8'));
+    if (m.ok && m.erroCapa && !m.temCapa && m.erroCapa !== ultimoErroCapa) {
+      ultimoErroCapa = m.erroCapa;
+      console.log('Capa:', m.erroCapa);
+    }
+    musica = m.ok ? m : null;
+  } catch { }
+});
+
 const lerCpu = () => os.cpus().reduce((t, { times }) => ({
   parado: t.parado + times.idle,
   total: t.total + times.user + times.nice + times.sys + times.idle + times.irq
@@ -135,6 +209,10 @@ setInterval(() => {
   anterior = agora;
   lerGpu('g');
 }, 3000);
+
+setInterval(() => {
+  if (Date.now() - ultimoPedido < 8000) lerMusica('m');
+}, 1000);
 
 function executar(b) {
   if (b.pararSom) return som('PARAR');
@@ -158,6 +236,9 @@ http.createServer((req, res) => {
     res.end(typeof corpo === 'string' ? corpo : JSON.stringify(corpo));
   };
   try {
+    if (req.url === '/style.css' || req.url === '/script.js')
+      return responder(200, fs.readFileSync(arq(req.url.slice(1)), 'utf8'),
+        req.url.endsWith('.css') ? 'text/css' : 'text/javascript');
     if (req.url === '/') return responder(200, fs.readFileSync(arq('index.html'), 'utf8'), 'text/html');
     const img = req.url.match(/^\/img\/([\w-]+)\.(jpg|png|gif|webp)$/);
     if (img) {
@@ -185,6 +266,19 @@ http.createServer((req, res) => {
       return;
     }
 
+    const botaoMidia = req.url.match(/^\/midia\/(ant|play|prox|menos|mais)$/);
+    if (req.method === 'POST' && botaoMidia) {
+      const codigos = { ant: 177, play: 179, prox: 176, menos: 174, mais: 175 };
+      controle('K ' + codigos[botaoMidia[1]]);
+      return responder(200, { ok: true });
+    }
+    if (req.url.startsWith('/capa')) {
+      if (!musica?.temCapa || !fs.existsSync(arqCapa)) return responder(404, { erro: 'Sem capa' });
+      const dados = fs.readFileSync(arqCapa);
+      res.writeHead(200, { 'Content-Type': dados[0] === 0x89 ? 'image/png' : 'image/jpeg', 'Cache-Control': 'no-store' });
+      return res.end(dados);
+    }
+
     const vol = req.url.match(/^\/volume\/(\d{1,3})$/);
     if (req.method === 'POST' && vol) {
       controle('V ' + Math.min(Number(vol[1]), 100));
@@ -196,7 +290,7 @@ http.createServer((req, res) => {
       const ram = Math.round(100 * (1 - os.freemem() / os.totalmem()));
       lerApp('a');
       const icone = fs.existsSync(arqIcone) ? fs.readFileSync(arqIcone, 'base64') : '';
-      return responder(200, { cpu, gpu, ram, volume, app, icone, versao: versao(), celular: celular && Date.now() - celular.em < 30000 ? celular : null, });
+      return responder(200, { cpu, gpu, ram, volume, app, icone, versao: versao(), musica, celular: celular && Date.now() - celular.em < 30000 ? celular : null, });
     }
     if (req.url === '/botoes')
       return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta }) =>

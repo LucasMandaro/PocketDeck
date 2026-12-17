@@ -1,0 +1,343 @@
+const status = document.getElementById('status');
+let pin = localStorage.getItem('pin') || '';
+
+async function api(url, method = 'GET') {
+    const r = await fetch(url, { method, headers: { 'x-pin': pin } });
+    const dados = await r.json();
+    if (r.status === 401) { localStorage.removeItem('pin'); pin = ''; }
+    if (!r.ok) throw new Error(dados.erro);
+    return dados;
+}
+
+const arco = 'M10 50 A40 40 0 0 1 90 50';
+document.getElementById('medidores').innerHTML = ['CPU', 'GPU', 'RAM'].map(n => `
+  <svg viewBox="0 0 100 68">
+    <path d="${arco}"/>
+    <path class="uso" id="arco${n}" d="${arco}" pathLength="100" stroke-dasharray="0 100"/>
+    <text id="valor${n}" x="50" y="48">--</text>
+    <text x="50" y="66">${n}</text>
+  </svg>`).join('');
+
+function medidor(nome, v) {
+    document.getElementById('arco' + nome).setAttribute('stroke-dasharray', `${v ?? 0} 100`);
+    document.getElementById('valor' + nome).textContent = v == null ? '--' : v + '%';
+}
+
+async function carregar() {
+    if (!pin) pin = prompt('PIN mostrado no PC:') || '';
+    try {
+        const lista = await api('/botoes');
+        localStorage.setItem('pin', pin);
+        const grade = document.getElementById('grade');
+        const ordem = JSON.parse(localStorage.getItem('ordem') || '[]');
+        const posicao = id => ordem.includes(id) ? ordem.indexOf(id) : 999;
+        lista.sort((a, b) => posicao(a.id) - posicao(b.id));
+
+        let movendo = null, segurou = false, timer;
+
+        for (const nome of new Set(lista.map(b => b.pasta).filter(Boolean)))
+            lista.unshift({ id: 'voltar-' + nome, nome: 'Voltar', icone: '⬅️', pasta: nome, abrePasta: '' });
+
+        for (const b of lista) {
+            const el = document.createElement('button');
+            el.dataset.id = b.id;
+            el.botao = b;
+            const icone = document.createElement('span');
+            icone.textContent = b.icone;
+            el.append(icone, b.nome);
+
+            const pintar = () => {
+                const ativo = b.nomeAtivo && localStorage.getItem('ativo-' + b.id) === '1';
+                icone.textContent = ativo ? b.iconeAtivo : b.icone;
+                el.lastChild.textContent = ativo ? b.nomeAtivo : b.nome;
+            };
+            pintar();
+
+            el.onpointerdown = () => {
+                segurou = false;
+                timer = setTimeout(() => {
+                    segurou = true;
+                    movendo?.classList.remove('movendo');
+                    movendo = el;
+                    el.classList.add('movendo');
+                    navigator.vibrate?.(80);
+                }, 500);
+            };
+            el.onpointerup = el.onpointercancel = el.onpointerleave = () => clearTimeout(timer);
+            el.oncontextmenu = e => e.preventDefault();
+
+            el.onclick = async () => {
+                if (segurou) { segurou = false; return; }
+                if (movendo) {
+                    if (movendo !== el) {
+                        const itens = [...grade.children];
+                        if (itens.indexOf(movendo) < itens.indexOf(el)) el.after(movendo);
+                        else el.before(movendo);
+                        localStorage.setItem('ordem',
+                            JSON.stringify([...grade.children].map(x => x.dataset.id)));
+                    }
+                    movendo.classList.remove('movendo');
+                    movendo = null;
+                    return;
+                }
+                if (el.botao.abrePasta !== undefined) {
+                    pasta = el.botao.abrePasta;
+                    pagina = 0;
+                    return mostrar();
+                }
+                navigator.vibrate?.(30);
+                try {
+                    await api('/acao/' + b.id, 'POST');
+                    status.textContent = '';
+                    if (b.nomeAtivo) {
+                        const chave = 'ativo-' + b.id;
+                        localStorage.setItem(chave, localStorage.getItem(chave) === '1' ? '0' : '1');
+                        pintar();
+                    }
+                } catch (e) { status.textContent = e.message; }
+            };
+            grade.append(el);
+        }
+        let pagina = 0, inicioX = 0;
+        const porPagina = () => matchMedia('(orientation: landscape)').matches ? 8 : 9;
+
+        let pasta = '';
+        const naPasta = () => [...grade.children].filter(el => (el.botao.pasta || '') === pasta);
+
+        function mostrar() {
+            const visiveis = naPasta();
+            const n = porPagina(), total = Math.ceil(visiveis.length / n) || 1;
+            pagina = (pagina + total) % total;
+            [...grade.children].forEach(el => el.hidden = true);
+            visiveis.forEach((el, i) => el.hidden = Math.floor(i / n) !== pagina);
+        }
+        function virar(direcao) {
+            if (naPasta().length <= porPagina()) return;
+            pagina += direcao;
+            mostrar();
+            grade.animate([{ opacity: 0, transform: `translateX(${30 * direcao}px)` }, { opacity: 1, transform: 'none' }], 100);
+        }
+
+        grade.addEventListener('touchstart', e => inicioX = e.touches[0].clientX);
+        grade.addEventListener('touchmove', e => {
+            if (Math.abs(e.touches[0].clientX - inicioX) > 15) clearTimeout(timer);
+        });
+        grade.addEventListener('touchend', e => {
+            const dx = e.changedTouches[0].clientX - inicioX;
+            if (Math.abs(dx) > 50) virar(dx < 0 ? 1 : -1);
+        });
+        grade.addEventListener('click', mostrar);
+        let inicioY = 0, deslizou = false;
+
+        grade.addEventListener('touchstart', e => {
+            inicioX = e.touches[0].clientX;
+            inicioY = e.touches[0].clientY;
+            deslizou = false;
+        }, { passive: true });
+
+        grade.addEventListener('touchmove', e => {
+            const dx = e.touches[0].clientX - inicioX;
+            const dy = e.touches[0].clientY - inicioY;
+            if (Math.hypot(dx, dy) > 10) {
+                deslizou = true;
+                clearTimeout(timer);
+            }
+        }, { passive: true });
+
+        grade.addEventListener('click', e => {
+            if (deslizou) {
+                e.stopPropagation();
+                e.preventDefault();
+                deslizou = false;
+            }
+        }, true);
+        addEventListener('resize', mostrar);
+        mostrar();
+    } catch (e) {
+        pin = '';
+        status.textContent = e.message + '. Recarregue a página.';
+    }
+}
+
+document.getElementById('cheia').onclick = () => document.documentElement.requestFullscreen();
+carregar();
+
+const iconeBateria = c => c.carregando ? '⚡' : c.nivel <= 15 ? '⚠️' : '🔋';
+const textoCelular = c => `${iconeBateria(c)} ${c.nivel}% · ${Math.round(c.temp)}°C`;
+
+async function monitorar() {
+    const el = document.getElementById('monitor');
+    if (localStorage.getItem('pin')) {
+        try {
+            const { cpu, gpu, ram, volume, app, icone, celular, musica } = await api('/status');
+            atualizarMusica(musica);
+            medidor('CPU', cpu);
+            medidor('GPU', gpu);
+            medidor('RAM', ram);
+            document.getElementById('dApp').textContent = app;
+            const img = document.getElementById('dIcone');
+            img.hidden = !icone;
+            if (icone) img.src = 'data:image/png;base64,' + icone;
+            if (volume != null && Date.now() - mexeuEm > 3000) {
+                barra.value = volume;
+                pintarVolume();
+            }
+            const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            el.textContent = `CPU ${cpu}% · GPU ${gpu}% · RAM ${ram}% · ${hora}`;
+            const bat = document.getElementById('bateria');
+            bat.hidden = !celular;
+            if (celular) {
+                bat.textContent = textoCelular(celular);
+                bat.style.borderColor = !celular.carregando && celular.nivel <= 15 ? '#ff5c5c' : '';
+            }
+        } catch { el.textContent = 'PC desconectado'; }
+    }
+    setTimeout(monitorar, descanso.hidden ? 2000 : 1000);
+}
+monitorar();
+
+const barra = document.getElementById('volume');
+let mexeuEm = 0, envio;
+barra.oninput = () => {
+    pintarVolume();
+    mexeuEm = Date.now();
+    clearTimeout(envio);
+    envio = setTimeout(() =>
+        api('/volume/' + barra.value, 'POST').catch(e => status.textContent = e.message), 80);
+};
+
+function pintarVolume() {
+    barra.style.setProperty('--v', barra.value + '%');
+    document.getElementById('nivel').textContent = barra.value + '%';
+}
+
+const descanso = document.getElementById('descanso');
+const TEMPO = 2 * 60 * 1000;
+let ultimoToque = Date.now();
+
+const slides = ['normal', 'musica'];
+let idSlide = 'normal', trocaEm = Date.now(), musicaAtual = null;
+let capaVista = null, posBase = 0, posEm = 0, durMusica = 0;
+const DURACAO = 15000, PAUSA_MANUAL = 30000;
+const formatar = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const disponiveis = () => slides;
+
+function irPara(nome, manual) {
+    idSlide = nome;
+    trocaEm = Date.now();
+    if (manual) ultimoToque = Date.now();
+    descanso.classList.toggle('manual', !!manual);
+    pintarSlides();
+}
+
+function pintarSlides() {
+    const lista = disponiveis();
+    document.getElementById('slideNormal').classList.toggle('ativo', idSlide === 'normal');
+    document.getElementById('slideMusica').classList.toggle('ativo', idSlide === 'musica');
+    const pontos = document.getElementById('pontos');
+    if (pontos.children.length !== lista.length)
+        pontos.innerHTML = lista.map(() => '<i></i>').join('');
+    [...pontos.children].forEach((p, n) => p.classList.toggle('on', lista[n] === idSlide));
+}
+
+function virarSlide(direcao) {
+    const lista = disponiveis();
+    if (lista.length < 2) return;
+    const n = (lista.indexOf(idSlide) + direcao + lista.length) % lista.length;
+    irPara(lista[n], true);
+}
+
+async function atualizarMusica(m) {
+    musicaAtual = m;
+    if (!m) {
+        document.getElementById('mTitulo').textContent = 'Nada tocando';
+        document.getElementById('mArtista').textContent = '';
+        document.getElementById('mTempo').textContent = '';
+        document.getElementById('mProgresso').style.width = '0%';
+        document.getElementById('mCapa').hidden = true;
+        document.getElementById('mSemCapa').hidden = false;
+        capaVista = null;
+        return;
+    }
+    document.getElementById('mTitulo').textContent = m.titulo || '';
+    document.getElementById('mArtista').textContent = m.artista || '';
+    posBase = m.pos; posEm = Date.now(); durMusica = m.dur;
+    const chave = m.capa + ':' + m.temCapa;
+    if (chave === capaVista) return;
+    capaVista = chave;
+    const img = document.getElementById('mCapa');
+    const semCapa = () => { img.hidden = true; document.getElementById('mSemCapa').hidden = false; };
+    if (!m.temCapa) return semCapa();
+    try {
+        const r = await fetch('/capa?v=' + m.capa, { headers: { 'x-pin': pin } });
+        if (!r.ok) return semCapa();
+        const antiga = img.src;
+        img.src = URL.createObjectURL(await r.blob());
+        if (antiga) URL.revokeObjectURL(antiga);
+        img.hidden = false;
+        document.getElementById('mSemCapa').hidden = true;
+    } catch { semCapa(); }
+}
+
+function atualizarTela() {
+    document.getElementById('dHora').textContent =
+        new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+    if (descanso.hidden && Date.now() - ultimoToque >= TEMPO) {
+        descanso.hidden = false;
+        irPara('normal', false);
+    }
+
+    const semToque = Date.now() - ultimoToque >= PAUSA_MANUAL;
+    if (semToque) {
+        if (musicaAtual?.tocando) {
+            if (Date.now() - trocaEm >= DURACAO) irPara(idSlide === 'normal' ? 'musica' : 'normal', false);
+        } else if (idSlide !== 'normal') irPara('normal', false);
+    }
+    pintarSlides();
+
+    if (musicaAtual) {
+        const decorrido = musicaAtual.tocando ? (Date.now() - posEm) / 1000 : 0;
+        const pos = Math.min(posBase + decorrido, durMusica || Infinity);
+        document.getElementById('mTempo').textContent = `${formatar(pos)} / ${formatar(durMusica)}`;
+        document.getElementById('mProgresso').style.width = (durMusica ? 100 * pos / durMusica : 0) + '%';
+    }
+}
+setInterval(atualizarTela, 1000);
+
+let inicio = null;
+descanso.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    inicio = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+descanso.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+descanso.addEventListener('touchend', e => {
+    if (!inicio) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - inicio.x, dy = t.clientY - inicio.y;
+    inicio = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) virarSlide(dx < 0 ? 1 : -1);
+    else if (Math.abs(dy) > 50 && Math.abs(dy) > 1.5 * Math.abs(dx)) irPara(dy > 0 ? 'musica' : 'normal', true);
+});
+descanso.addEventListener('touchcancel', () => { inicio = null; });
+
+document.getElementById('fechar').onclick = () => {
+    descanso.hidden = true;
+    ultimoToque = Date.now();
+    document.body.classList.add('trava');
+    setTimeout(() => document.body.classList.remove('trava'), 600);
+};
+
+document.querySelectorAll('#mBotoes button').forEach(b =>
+    b.onclick = () => {
+        if (b.dataset.m === 'play' && musicaAtual) {
+            const agora = Date.now();
+            if (musicaAtual.tocando) posBase += (agora - posEm) / 1000;
+            posEm = agora;
+            musicaAtual.tocando = !musicaAtual.tocando;
+        }
+        api('/midia/' + b.dataset.m, 'POST').catch(() => { });
+    });
+
+addEventListener('pointerdown', () => ultimoToque = Date.now());
+addEventListener('pointermove', () => ultimoToque = Date.now());

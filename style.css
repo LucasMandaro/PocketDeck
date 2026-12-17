@@ -1,0 +1,339 @@
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    overscroll-behavior: none;
+}
+
+body {
+    margin: 0;
+    padding: 10px;
+    background: #1a0f2b;
+    color: #f2f4f8;
+    font-family: system-ui, sans-serif;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: url('img/fundo.gif') center / cover;
+}
+
+button,
+#caixaVolume,
+#monitor {
+    font: inherit;
+    color: inherit;
+    border-radius: 10px;
+    background: rgba(35, 12, 60, .55);
+    border: 1px solid rgba(180, 110, 255, .7);
+}
+
+#painel {
+    display: flex;
+    gap: 12px;
+}
+
+#grade {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    align-content: start;
+    touch-action: none;
+}
+
+#grade button {
+    aspect-ratio: 1;
+    font-size: 13px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#grade button:active {
+    background: rgba(180, 110, 255, .4);
+}
+
+#grade button.movendo {
+    outline: 3px solid #ffd54a;
+}
+
+#grade span {
+    display: block;
+    font-size: 36px;
+}
+
+#caixaVolume {
+    width: 70px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-family: monospace;
+}
+
+#volume {
+    writing-mode: vertical-lr;
+    direction: rtl;
+    flex: 1;
+    width: 44px;
+    height: 0;
+    min-height: 160px;
+    margin: 0;
+    touch-action: none;
+    accent-color: #b46eff;
+}
+
+#monitor {
+    width: fit-content;
+    margin-top: 12px;
+    padding: 8px 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+#status {
+    display: block;
+    margin-top: 8px;
+}
+
+#cheia {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    padding: 10px 14px;
+}
+
+:fullscreen #cheia {
+    display: none;
+}
+
+#descanso {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: #0d0517;
+    color: #c99cff;
+    font: 6vw monospace;
+    text-align: center;
+    touch-action: none;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#descanso * {
+    touch-action: none;
+}
+
+#descanso[hidden] {
+    display: none;
+}
+
+.slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    opacity: 0;
+    transition: opacity 1.5s;
+    pointer-events: none;
+}
+
+.slide.ativo {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+#fechar {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 301;
+    width: 48px;
+    height: 48px;
+    font-size: 22px;
+}
+
+body.trava>* {
+    pointer-events: none;
+}
+
+#dHora {
+    font-size: min(16vw, 24vh);
+}
+
+#medidores {
+    display: flex;
+    gap: 4vw;
+}
+
+#medidores svg {
+    width: min(26vw, 190px);
+}
+
+#medidores path {
+    fill: none;
+    stroke: #2e1a47;
+    stroke-width: 9;
+}
+
+#medidores path.uso {
+    stroke: #b46eff;
+}
+
+#medidores text {
+    fill: #fff;
+    text-anchor: middle;
+    font: 14px monospace;
+}
+
+#dIcone {
+    width: 64px;
+    height: 64px;
+}
+
+#dApp {
+    color: #fff;
+    font-size: 16px;
+}
+
+#bateria {
+    position: fixed;
+    top: 8px;
+    right: 8px;
+    z-index: 300;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font: 13px monospace;
+    color: #fff;
+    background: rgba(35, 12, 60, .75);
+    border: 1px solid rgba(180, 110, 255, .7);
+    pointer-events: none;
+}
+
+#slideMusica {
+    flex-direction: row;
+    gap: 4vw;
+}
+
+#mCapaBox {
+    height: min(45vh, 30vw);
+    max-width: 45vw;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #2e1a47;
+    font-size: 15vw;
+}
+
+#mCapa {
+    height: 100%;
+    max-width: 100%;
+    width: auto;
+    object-fit: contain;
+}
+
+#descanso.manual .slide {
+    transition-duration: .3s;
+}
+
+#pontos {
+    position: fixed;
+    bottom: 14px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    pointer-events: none;
+}
+
+#pontos i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #2e1a47;
+}
+
+#pontos i.on {
+    background: #b46eff;
+}
+
+#mInfo {
+    width: 40vw;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    font-size: 18px;
+}
+
+#mTitulo {
+    color: #fff;
+    font-size: 26px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#mBarra {
+    height: 6px;
+    border-radius: 3px;
+    background: #2e1a47;
+}
+
+#mProgresso {
+    height: 100%;
+    width: 0;
+    border-radius: 3px;
+    background: #b46eff;
+}
+
+#mBotoes {
+    display: flex;
+    gap: 8px;
+}
+
+#mBotoes button {
+    width: 52px;
+    height: 52px;
+    font-size: 20px;
+}
+
+@media (orientation: landscape) {
+    #painel {
+        height: calc(100vh - 80px);
+    }
+
+    #grade {
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+
+    #grade button {
+        aspect-ratio: auto;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    #grade span {
+        font-size: 28px;
+    }
+
+    #volume {
+        min-height: 0;
+    }
+}

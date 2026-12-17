@@ -9,7 +9,7 @@ Transforme um celular antigo em um deck para controlar o PC pelo navegador.
 - Monitor de CPU, GPU, RAM e relógio
 - Soundboard para tocar sons no PC e no microfone
 - Pastas de botões
-- Tela de descanso com relógio, medidores e o app em uso
+- Tela de descanso com relógio, medidores, o app em uso e o player de música com capa
 - Bateria e temperatura do celular
 
 ## Requisitos
@@ -138,9 +138,19 @@ A bateria aparece no canto superior direito, nas duas telas, e some se o script 
 
 - Segure um botão e toque em outro lugar para mudar a ordem.
 - Deslize para os lados para trocar de página.
-- Depois de 2 minutos sem toques, aparece a tela de descanso. Toque na tela para voltar.
+- Depois de 2 minutos sem toques, aparece a tela de descanso. Para sair, toque no botão ✕ no canto superior esquerdo.
 - Para a tela não apagar durante o carregamento, ative **Permanecer ativo** nas opções do desenvolvedor.
 - Para trocar o fundo, substitua `img/fundo.gif` (ou altere o nome no `index.html`).
+
+### Tela de descanso
+
+A tela de descanso é um carrossel: o relógio com os medidores e o player de música. A troca automática só inclui a música quando ela está tocando.
+
+- Deslize para os lados para trocar de slide.
+- Deslize para baixo para abrir o player, mesmo com a música pausada, e para cima para voltar.
+- Depois de 30 segundos sem toque, a troca automática volta a funcionar.
+
+O player mostra o que o Windows informa como mídia em reprodução e controla a faixa e o volume pelas teclas de mídia. A capa só aparece se o player enviar a imagem ao Windows. O YouTube no Chrome e o Spotify costumam enviar.
 
 ## Segurança
 
