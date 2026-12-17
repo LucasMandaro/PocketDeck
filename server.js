@@ -11,7 +11,8 @@ const arq = n => path.join(__dirname, n);
 if (!fs.existsSync(arq('pin.txt')))
   fs.writeFileSync(arq('pin.txt'), String(crypto.randomInt(100000, 1000000)));
 const PIN = fs.readFileSync(arq('pin.txt'), 'utf8').trim();
-const botoes = () => JSON.parse(fs.readFileSync(arq('botoes.json'), 'utf8'));
+const lerJson = n => fs.existsSync(arq(n)) ? JSON.parse(fs.readFileSync(arq(n), 'utf8')) : [];
+const botoes = () => [...lerJson('botoes.json'), ...lerJson('botoes.local.json')];
 
 
 function ajudante(script, aoResponder) {
