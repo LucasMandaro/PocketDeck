@@ -192,7 +192,7 @@ async function monitorar() {
             }
         } catch { el.textContent = 'PC desconectado'; }
     }
-    setTimeout(monitorar, descanso.hidden ? 2000 : 1000);
+    setTimeout(monitorar, document.getElementById('descanso').hidden ? 2000 : 1000);
 }
 monitorar();
 
@@ -212,32 +212,33 @@ function pintarVolume() {
 }
 
 const descanso = document.getElementById('descanso');
-const TEMPO = 2 * 60 * 1000;
+const TEMPO = 0.1 * 60 * 1000;
 let ultimoToque = Date.now();
 
-const slides = ['normal', 'musica'];
+const slides = ['normal', 'prazos', 'musica'];
+let prazos = [];
 let idSlide = 'normal', trocaEm = Date.now(), musicaAtual = null;
 let capaVista = null, posBase = 0, posEm = 0, durMusica = 0;
 const DURACAO = 15000, PAUSA_MANUAL = 30000;
 const formatar = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const disponiveis = () => slides;
+const disponiveis = () => slides.filter(s =>
+    s === 'normal' ||
+    (s === 'prazos' && prazos.length) ||
+    (s === 'musica' && (musicaAtual?.tocando || idSlide === 'musica')));
 
 function irPara(nome, manual) {
     idSlide = nome;
     trocaEm = Date.now();
     if (manual) ultimoToque = Date.now();
     descanso.classList.toggle('manual', !!manual);
+    document.getElementById('pPop').hidden = true;
     pintarSlides();
 }
 
 function pintarSlides() {
-    const lista = disponiveis();
     document.getElementById('slideNormal').classList.toggle('ativo', idSlide === 'normal');
+    document.getElementById('slidePrazos').classList.toggle('ativo', idSlide === 'prazos');
     document.getElementById('slideMusica').classList.toggle('ativo', idSlide === 'musica');
-    const pontos = document.getElementById('pontos');
-    if (pontos.children.length !== lista.length)
-        pontos.innerHTML = lista.map(() => '<i></i>').join('');
-    [...pontos.children].forEach((p, n) => p.classList.toggle('on', lista[n] === idSlide));
 }
 
 function virarSlide(direcao) {
@@ -246,6 +247,57 @@ function virarSlide(direcao) {
     const n = (lista.indexOf(idSlide) + direcao + lista.length) % lista.length;
     irPara(lista[n], true);
 }
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const quando = n => n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `${n} dias`;
+const formatarData = t => {
+    const [a, m, d] = String(t || '').split('-');
+    return a && m && d ? `${d}/${m}/${a}` : '';
+};
+let chavePrazos = '';
+
+async function carregarPrazos() {
+    if (!localStorage.getItem('pin')) return;
+    try {
+        const lista = await api('/prazos');
+        const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+        prazos = lista.map(p => {
+            const [a, m, d] = String(p.data).split('-').map(Number);
+            return {
+                materia: p.materia || '', titulo: p.titulo || '', data: p.data,
+                adicionado: p.adicionado || '', descricao: p.descricao || '',
+                dias: Math.round((new Date(a, m - 1, d) - hoje) / 86400000)
+            };
+        }).filter(p => p.dias >= 0).sort((x, y) => x.dias - y.dias);
+    } catch { return; }
+    const chave = JSON.stringify(prazos);
+    if (chave === chavePrazos) return;
+    chavePrazos = chave;
+    const ul = document.getElementById('pLista');
+    const topo = ul.scrollTop;
+    ul.innerHTML = prazos.map((p, i) =>
+        `<li data-i="${i}" class="${p.dias <= 2 ? 'urgente' : p.dias <= 7 ? 'atencao' : ''}"><span>${esc(p.materia)} · ${esc(p.titulo)}</span><b>${quando(p.dias)}</b></li>`).join('');
+    ul.scrollTop = topo;
+}
+
+document.getElementById('pLista').onclick = e => {
+    const li = e.target.closest('li');
+    const p = li && prazos[li.dataset.i];
+    if (!p) return;
+    document.getElementById('pdMateria').textContent = p.materia;
+    document.getElementById('pdTitulo').textContent = p.titulo;
+    document.getElementById('pdData').textContent =
+        `Data limite: ${formatarData(p.data)} (${p.dias > 1 ? 'em ' : ''}${quando(p.dias)})`;
+    document.getElementById('pdAdd').textContent =
+        p.adicionado ? `Adicionado em: ${formatarData(p.adicionado)}` : '';
+    document.getElementById('pdDesc').textContent = p.descricao;
+    document.getElementById('pPop').hidden = false;
+};
+document.getElementById('pPop').onclick = () => { document.getElementById('pPop').hidden = true; };
+
+carregarPrazos();
+setInterval(carregarPrazos, 60000);
 
 async function atualizarMusica(m) {
     musicaAtual = m;
@@ -290,9 +342,10 @@ function atualizarTela() {
 
     const semToque = Date.now() - ultimoToque >= PAUSA_MANUAL;
     if (semToque) {
-        if (musicaAtual?.tocando) {
-            if (Date.now() - trocaEm >= DURACAO) irPara(idSlide === 'normal' ? 'musica' : 'normal', false);
-        } else if (idSlide !== 'normal') irPara('normal', false);
+        const auto = slides.filter(s => s === 'normal' || (s === 'prazos' && prazos.length) || (s === 'musica' && musicaAtual?.tocando));
+        if (!auto.includes(idSlide)) irPara('normal', false);
+        else if (auto.length > 1 && Date.now() - trocaEm >= DURACAO)
+            irPara(auto[(auto.indexOf(idSlide) + 1) % auto.length], false);
     }
     pintarSlides();
 
@@ -308,16 +361,27 @@ setInterval(atualizarTela, 1000);
 let inicio = null;
 descanso.addEventListener('touchstart', e => {
     const t = e.touches[0];
-    inicio = { x: t.clientX, y: t.clientY };
+    const lista = e.target.closest('#pLista');
+    inicio = {
+        x: t.clientX, y: t.clientY,
+        rolavel: !!lista && lista.scrollHeight > lista.clientHeight,
+        noTopo: !!lista && lista.scrollTop === 0
+    };
 }, { passive: true });
-descanso.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+descanso.addEventListener('touchmove', e => { if (!inicio?.rolavel) e.preventDefault(); }, { passive: false });
 descanso.addEventListener('touchend', e => {
     if (!inicio) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - inicio.x, dy = t.clientY - inicio.y;
+    const { rolavel, noTopo } = inicio;
     inicio = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) virarSlide(dx < 0 ? 1 : -1);
-    else if (Math.abs(dy) > 50 && Math.abs(dy) > 1.5 * Math.abs(dx)) irPara(dy > 0 ? 'musica' : 'normal', true);
+    else if (Math.abs(dy) > 50 && Math.abs(dy) > 1.5 * Math.abs(dx)) {
+        if (rolavel && !(dy > 0 && noTopo)) return;
+        if (dy > 0) irPara(idSlide === 'prazos' ? 'normal' : 'musica', true);
+        else if (idSlide === 'musica') irPara('normal', true);
+        else if (prazos.length) irPara('prazos', true);
+    }
 });
 descanso.addEventListener('touchcancel', () => { inicio = null; });
 

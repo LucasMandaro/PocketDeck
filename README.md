@@ -9,7 +9,7 @@ Transforme um celular antigo em um deck para controlar o PC pelo navegador.
 - Monitor de CPU, GPU, RAM e relógio
 - Soundboard para tocar sons no PC e no microfone
 - Pastas de botões
-- Tela de descanso com relógio, medidores, o app em uso e o player de música com capa
+- Tela de descanso com relógio, medidores, o app em uso, prazos e o player de música com capa
 - Bateria e temperatura do celular
 
 ## Requisitos
@@ -67,7 +67,7 @@ Se o programa estiver rodando como administrador, o atalho pode não funcionar.
 
 ## Soundboard
 
-1. Coloque arquivos `.mp3` ou `.wav` na pasta `sons`, ao lado do `server.js`.
+1. Crie a pasta `sons`, ao lado do `server.js`, e coloque nela seus arquivos `.mp3` ou `.wav`.
 2. Crie um botão no `botoes.json` com o nome exato do arquivo:
 
 ```json
@@ -144,14 +144,26 @@ A bateria aparece no canto superior direito, nas duas telas, e some se o script 
 
 ### Tela de descanso
 
-A tela de descanso é um carrossel: o relógio com os medidores e o player de música. A troca automática só inclui a música quando ela está tocando.
+A tela de descanso é um carrossel: o relógio com os medidores, os prazos e o player de música. A troca automática só inclui os prazos quando existem e a música quando ela está tocando.
 
 - Deslize para os lados para trocar de slide.
-- Deslize para baixo para abrir o player, mesmo com a música pausada, e para cima para voltar.
+- Deslize para baixo para abrir o player, mesmo com a música pausada. No player, deslize para cima para voltar ao relógio.
+- Deslize para cima para abrir os prazos e para baixo para voltar ao relógio. Se a lista tiver mais de 3 itens, deslizar dentro dela rola a lista.
 - Depois de 30 segundos sem toque, a troca automática volta a funcionar.
 
 O player mostra o que o Windows informa como mídia em reprodução e controla a faixa e o volume pelas teclas de mídia. A capa só aparece se o player enviar a imagem ao Windows. O YouTube no Chrome e o Spotify costumam enviar.
 
+### Prazos
+
+1. Copie `prazos.exemplo.json` e dê à cópia o nome `prazos.json`, na pasta do projeto.
+2. Edite com as suas entregas:
+
+```json
+{ "materia": "Cálculo", "titulo": "Prova 2", "data": "2026-12-20", "adicionado": "2026-12-01", "descricao": "Capítulos 4 a 6" }
+```
+
+A `data` usa o formato `ano-mês-dia`. `adicionado` e `descricao` são opcionais. Prazos já vencidos somem da lista. Toque em um prazo para ver os detalhes. O deck atualiza em até 1 minuto, sem reiniciar o servidor. O `prazos.json` fica fora do Git.
+
 ## Segurança
 
-Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt` nem o script do Termux com o PIN.
+Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt` nem o script do Termux com o PIN. O `prazos.json` já fica fora do Git.

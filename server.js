@@ -293,6 +293,11 @@ http.createServer((req, res) => {
       const icone = fs.existsSync(arqIcone) ? fs.readFileSync(arqIcone, 'base64') : '';
       return responder(200, { cpu, gpu, ram, volume, app, icone, versao: versao(), musica, celular: celular && Date.now() - celular.em < 30000 ? celular : null, });
     }
+    if (req.url === '/prazos') {
+      try {
+        return responder(200, fs.existsSync(arq('prazos.json')) ? JSON.parse(fs.readFileSync(arq('prazos.json'), 'utf8')) : []);
+      } catch { return responder(500, { erro: 'Confira o prazos.json' }); }
+    }
     if (req.url === '/botoes')
       return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta }) =>
         ({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta })));

@@ -250,28 +250,6 @@ body.trava>* {
     transition-duration: .3s;
 }
 
-#pontos {
-    position: fixed;
-    bottom: 14px;
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    pointer-events: none;
-}
-
-#pontos i {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #2e1a47;
-}
-
-#pontos i.on {
-    background: #b46eff;
-}
-
 #mInfo {
     width: 40vw;
     display: flex;
@@ -313,6 +291,70 @@ body.trava>* {
     font-size: 20px;
 }
 
+#pTitulo {
+    color: #fff;
+    font-size: 26px;
+    margin-bottom: 12px;
+}
+
+#pLista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: min(80vw, 520px);
+    max-height: 178px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    font-size: 18px;
+}
+
+#pLista::-webkit-scrollbar {
+    display: none;
+}
+
+#pLista,
+#pLista * {
+    touch-action: pan-y;
+}
+
+#pLista li {
+    display: flex;
+    flex: none;
+    height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: rgba(35, 12, 60, .75);
+    border: 1px solid rgba(180, 110, 255, .5);
+}
+
+#pLista li span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+#pLista li.atencao {
+    border-color: #ffb84d;
+}
+
+#pLista li.urgente {
+    border-color: #ff5c5c;
+}
+
+#pLista b {
+    color: #b46eff;
+    white-space: nowrap;
+}
+
 @media (orientation: landscape) {
     #painel {
         height: calc(100vh - 80px);
@@ -335,5 +377,47 @@ body.trava>* {
 
     #volume {
         min-height: 0;
+    }
+
+    #pPop {
+        position: fixed;
+        inset: 0;
+        z-index: 250;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(5, 2, 10, .8);
+    }
+
+    #pPop[hidden] {
+        display: none;
+    }
+
+    #pCard {
+        width: min(80vw, 520px);
+        padding: 16px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        text-align: left;
+        font-size: 16px;
+        border-radius: 14px;
+        background: #1a0f2b;
+        border: 1px solid rgba(180, 110, 255, .7);
+    }
+
+    #pdMateria {
+        color: #b46eff;
+    }
+
+    #pdTitulo {
+        color: #fff;
+        font-size: 24px;
+    }
+
+    #pdDesc {
+        margin-top: 6px;
+        color: #fff;
+        overflow-wrap: anywhere;
     }
 }
