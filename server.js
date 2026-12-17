@@ -224,6 +224,108 @@ function executar(b) {
   else if (b.teclas) controle('S ' + b.teclas);
 }
 
+const configStream = (() => { try { return lerJson('stream.json'); } catch { return {}; } })();
+const OBS_URL = `ws://127.0.0.1:${configStream.obs?.porta || 4455}`;
+const OBS_SENHA = configStream.obs?.senha || '';
+const obs = {
+  ws: null, pronto: false, erro: '', ultimoUso: 0, proximoId: 1,
+  cenas: [], cenaAtual: '', entradas: new Map(), pedidos: new Map()
+};
+
+function obsPedir(tipo, dados = {}) {
+  return new Promise((ok, erro) => {
+    if (!obs.pronto) return erro(new Error('OBS desconectado'));
+    const id = String(obs.proximoId++);
+    const t = setTimeout(() => { obs.pedidos.delete(id); erro(new Error('OBS não respondeu')); }, 3000);
+    obs.pedidos.set(id, { ok, erro, t });
+    obs.ws.send(JSON.stringify({ op: 6, d: { requestType: tipo, requestId: id, requestData: dados } }));
+  });
+}
+
+async function obsCarregarCenas() {
+  const r = await obsPedir('GetSceneList');
+  obs.cenaAtual = r.currentProgramSceneName;
+  obs.cenas = r.scenes.sort((a, b) => b.sceneIndex - a.sceneIndex).map(c => c.sceneName);
+}
+
+async function obsCarregarEntradas() {
+  const { inputs } = await obsPedir('GetInputList');
+  const lidas = new Map();
+  await Promise.all(inputs.map(async ({ inputName }) => {
+    try {
+      const [m, v] = await Promise.all([
+        obsPedir('GetInputMute', { inputName }), obsPedir('GetInputVolume', { inputName })]);
+      lidas.set(inputName, { mudo: m.inputMuted, mul: v.inputVolumeMul });
+    } catch { }
+  }));
+  obs.entradas = new Map(inputs.map(i => i.inputName).filter(n => lidas.has(n)).map(n => [n, lidas.get(n)]));
+}
+
+function obsEvento({ eventType, eventData: e = {} }) {
+  const entrada = obs.entradas.get(e.inputName);
+  if (eventType === 'InputMuteStateChanged' && entrada) entrada.mudo = e.inputMuted;
+  else if (eventType === 'InputVolumeChanged' && entrada) entrada.mul = e.inputVolumeMul;
+  else if (eventType === 'CurrentProgramSceneChanged') obs.cenaAtual = e.sceneName;
+  else if (eventType === 'SceneListChanged') obsCarregarCenas().catch(() => { });
+  else if (['InputCreated', 'InputRemoved', 'InputNameChanged'].includes(eventType))
+    obsCarregarEntradas().catch(() => { });
+}
+
+function obsConectar() {
+  if (obs.ws) return;
+  let ws;
+  try { ws = new WebSocket(OBS_URL, 'obswebsocket.json'); } catch { return; }
+  obs.ws = ws;
+  const fechou = ev => {
+    if (obs.ws !== ws) return;
+    obs.ws = null; obs.pronto = false;
+    obs.erro = ev?.code === 4009 ? 'Senha do OBS incorreta' : '';
+    for (const p of obs.pedidos.values()) { clearTimeout(p.t); p.erro(new Error('OBS desconectado')); }
+    obs.pedidos.clear();
+  };
+  ws.onclose = fechou;
+  ws.onerror = () => fechou();
+  ws.onmessage = ev => {
+    let m;
+    try { m = JSON.parse(String(ev.data)); } catch { return; }
+    const { op, d } = m;
+    if (op === 0) {
+      const ident = { rpcVersion: 1, eventSubscriptions: 12 };
+      if (d.authentication) {
+        const sha = t => crypto.createHash('sha256').update(t).digest('base64');
+        ident.authentication = sha(sha(OBS_SENHA + d.authentication.salt) + d.authentication.challenge);
+      }
+      ws.send(JSON.stringify({ op: 1, d: ident }));
+    } else if (op === 2) {
+      obs.pronto = true; obs.erro = '';
+      Promise.all([obsCarregarCenas(), obsCarregarEntradas()]).catch(e => console.error('OBS:', e.message));
+    } else if (op === 5) obsEvento(d);
+    else if (op === 7) {
+      const p = obs.pedidos.get(d.requestId);
+      if (!p) return;
+      obs.pedidos.delete(d.requestId);
+      clearTimeout(p.t);
+      if (d.requestStatus.result) p.ok(d.responseData || {});
+      else p.erro(new Error(d.requestStatus.comment || 'Erro do OBS'));
+    }
+  };
+}
+setInterval(() => { if (!obs.ws && Date.now() - obs.ultimoUso < 15000) obsConectar(); }, 3000);
+
+const estadoStream = () => {
+  const ocultas = configStream.ocultarCenas || [];
+  const mostrar = configStream.volumes || configStream.mutar;
+  const todas = [...obs.entradas].map(([nome, e]) =>
+    ({ nome, mudo: e.mudo, volume: Math.round(Math.cbrt(e.mul) * 100) }));
+  return {
+    conectado: obs.pronto, erro: obs.erro,
+    cenas: obs.cenas.filter(c => !ocultas.includes(c)), cenaAtual: obs.cenaAtual,
+    entradas: mostrar?.length ? mostrar.map(n => todas.find(e => e.nome === n)).filter(Boolean) : todas,
+    mudos: Object.fromEntries(todas.map(e => [e.nome, e.mudo])),
+    mutar: configStream.mutar || []
+  };
+};
+
 const versao = () => ['index.html', 'botoes.json', 'img/fundo.gif']
   .map(n => fs.existsSync(arq(n)) ? fs.statSync(arq(n)).mtimeMs : 0).join('-');
 
@@ -293,14 +395,33 @@ http.createServer((req, res) => {
       const icone = fs.existsSync(arqIcone) ? fs.readFileSync(arqIcone, 'base64') : '';
       return responder(200, { cpu, gpu, ram, volume, app, icone, versao: versao(), musica, celular: celular && Date.now() - celular.em < 30000 ? celular : null, });
     }
+
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/stream') {
+      obs.ultimoUso = Date.now();
+      obsConectar();
+      return responder(200, estadoStream());
+    }
+    if (req.method === 'POST' && url.pathname.startsWith('/stream/')) {
+      const nome = url.searchParams.get('nome') || '';
+      const pct = Math.min(100, Math.max(0, Number(url.searchParams.get('pct')) || 0));
+      const acao = url.pathname.slice(8);
+      const tarefa = acao === 'cena' ? obsPedir('SetCurrentProgramScene', { sceneName: nome })
+        : acao === 'mudo' ? obsPedir('ToggleInputMute', { inputName: nome })
+          : acao === 'volume' ? obsPedir('SetInputVolume', { inputName: nome, inputVolumeMul: (pct / 100) ** 3 })
+            : null;
+      if (!tarefa) return responder(404, { erro: 'Não encontrado' });
+      return tarefa.then(() => responder(200, { ok: true }), e => responder(502, { erro: e.message }));
+    }
+
     if (req.url === '/prazos') {
       try {
         return responder(200, fs.existsSync(arq('prazos.json')) ? JSON.parse(fs.readFileSync(arq('prazos.json'), 'utf8')) : []);
       } catch { return responder(500, { erro: 'Confira o prazos.json' }); }
     }
     if (req.url === '/botoes')
-      return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta }) =>
-        ({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta })));
+      return responder(200, botoes().map(({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta, modoStream }) =>
+        ({ id, nome, icone, nomeAtivo, iconeAtivo, pasta, abrePasta, modoStream })));
     if (req.method === 'POST' && req.url.startsWith('/acao/')) {
       const b = botoes().find(x => x.id === req.url.slice(6));
       if (!b) return responder(404, { erro: 'Botão não existe' });

@@ -11,12 +11,14 @@ Transforme um celular antigo em um deck para controlar o PC pelo navegador.
 - Pastas de botões
 - Tela de descanso com relógio, medidores, o app em uso, prazos e o player de música com capa
 - Bateria e temperatura do celular
+- Modo stream: volumes, cenas e mutar do OBS
 
 ## Requisitos
 
 - Windows 10 ou superior
-- [Node.js](https://nodejs.org) (versão LTS)
+- [Node.js](https://nodejs.org) versão 22 ou superior
 - Celular e PC na mesma rede Wi-Fi
+- OBS Studio 28 ou superior (só para o modo stream)
 
 ## Como usar
 
@@ -97,6 +99,7 @@ Cada botão tem um `id` único, um `nome`, um `icone` e **uma** destas ações:
 | `midia` | Volume e reprodução (173, 174, 175, 179) | `179` |
 | `som` | Toca um arquivo da pasta `sons` | `"aplausos.mp3"` |
 | `abrePasta` | Abre uma pasta de botões | `"SoundBoard"` |
+| `modoStream` | Abre o modo stream | `true` |
 
 Para o botão alternar de aparência a cada toque, adicione `nomeAtivo` e `iconeAtivo`. Ele não lê o estado real do programa.
 
@@ -110,6 +113,28 @@ Os botões com o mesmo nome em `pasta` aparecem dentro da pasta aberta por `abre
 ```
 
 O botão **Voltar** é criado automaticamente.
+
+## Modo stream
+
+Controla o OBS pelo celular: volume de cada fonte de áudio, troca de cena e botões de mutar. A tela se divide em três colunas, com os volumes à esquerda, o espaço do chat no meio e as cenas e os botões de mutar à direita. O botão ✕ no canto inferior direito sai do modo. Enquanto ele estiver aberto, a tela de descanso não aparece.
+
+1. No OBS, abra **Ferramentas > Configurações do Servidor WebSocket**, marque **Ativar** e defina uma senha.
+2. Copie `stream.exemplo.json` e dê à cópia o nome `stream.json`.
+3. Preencha a porta e a senha do OBS e os nomes das suas fontes e cenas:
+
+```json
+{
+  "obs": { "porta": 4455, "senha": "SUA_SENHA" },
+  "volumes": ["Mic/Aux", "Áudio do desktop", "Música"],
+  "ocultarCenas": ["Cena de áudio"]
+}
+```
+
+- `volumes`: as fontes que ganham uma barra de volume, na ordem escrita.
+- `ocultarCenas`: cenas que não devem aparecer nos botões.
+- Os nomes precisam ser iguais aos do OBS, inclusive maiúsculas e acentos.
+
+Se o OBS estiver fechado, aparece "OBS desconectado" e o deck reconecta sozinho quando ele abrir. O `stream.json` fica fora do Git.
 
 ## Bateria e temperatura do celular
 
@@ -166,4 +191,4 @@ A `data` usa o formato `ano-mês-dia`. `adicionado` e `descricao` são opcionais
 
 ## Segurança
 
-Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt` nem o script do Termux com o PIN. O `prazos.json` já fica fora do Git.
+Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt` nem o script do Termux com o PIN. O `prazos.json` e o `stream.json` (que guarda a senha do OBS) já ficam fora do Git.

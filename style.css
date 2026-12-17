@@ -355,6 +355,159 @@ body.trava>* {
     white-space: nowrap;
 }
 
+#stream {
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(75px, 15%);
+    gap: 10px;
+    padding: 10px;
+    background: #140a24;
+}
+
+#stream[hidden] {
+    display: none;
+}
+
+#stream.off #sVolumes,
+#stream.off #sLista {
+    opacity: .4;
+    pointer-events: none;
+}
+
+#sVolumes {
+    display: flex;
+    gap: 8px;
+    max-width: 40vw;
+    overflow-x: auto;
+    touch-action: pan-x;
+}
+
+.sCol {
+    flex: none;
+    width: 60px;
+    padding: 8px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    border-radius: 10px;
+    background: rgba(35, 12, 60, .55);
+    border: 1px solid rgba(180, 110, 255, .5);
+}
+
+.sCol.mudo {
+    opacity: .5;
+}
+
+.sCol button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 18px;
+}
+
+.sCol input {
+    writing-mode: vertical-lr;
+    direction: rtl;
+    flex: 1;
+    width: 36px;
+    min-height: 0;
+    margin: 0;
+    touch-action: none;
+    accent-color: #b46eff;
+}
+
+.sCol span {
+    max-width: 56px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+#sChat {
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: #8f6cb8;
+    border-radius: 10px;
+    border: 1px dashed rgba(180, 110, 255, .5);
+}
+
+#sBotoes {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#sLista {
+    margin-top: 30px;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    touch-action: pan-y;
+}
+
+#sCenas,
+#sMutar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#sBotoes button {
+    flex: none;
+    min-height: 35px;
+    padding: 4px 6px;
+    font-size: 12px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+#sBotoes button.atual {
+    background: rgba(180, 110, 255, .35);
+    outline: 2px solid #b46eff;
+}
+
+#sMutar button.mudo {
+    border-color: #ff5c5c;
+}
+
+#sAviso {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    padding: 4px 12px;
+    font-size: 13px;
+    border-radius: 999px;
+    background: rgba(35, 12, 60, .9);
+    border: 1px solid #ff5c5c;
+}
+
+#sAviso[hidden] {
+    display: none;
+}
+
+#sVoltar {
+    position: fixed;
+    right: 8px;
+    bottom: 8px;
+    z-index: 1;
+    width: 48px;
+    height: 48px;
+    font-size: 22px;
+}
+
 @media (orientation: landscape) {
     #painel {
         height: calc(100vh - 80px);

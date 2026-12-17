@@ -1,0 +1,5 @@
+{
+    "obs": {"porta": 4455, "senha": ""},
+    "volumes": ["Discord", "Game", "MIC", "OperaGX"],
+    "ocultarCenas": ["[NS]Audio"]
+}

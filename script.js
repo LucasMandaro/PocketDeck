@@ -80,6 +80,7 @@ async function carregar() {
                     movendo = null;
                     return;
                 }
+                if (el.botao.modoStream) return abrirStream();
                 if (el.botao.abrePasta !== undefined) {
                     pasta = el.botao.abrePasta;
                     pagina = 0;
@@ -212,7 +213,7 @@ function pintarVolume() {
 }
 
 const descanso = document.getElementById('descanso');
-const TEMPO = 0.1 * 60 * 1000;
+const TEMPO = 2 * 60 * 1000;
 let ultimoToque = Date.now();
 
 const slides = ['normal', 'prazos', 'musica'];
@@ -335,7 +336,7 @@ function atualizarTela() {
     document.getElementById('dHora').textContent =
         new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-    if (descanso.hidden && Date.now() - ultimoToque >= TEMPO) {
+    if (descanso.hidden && document.getElementById('stream').hidden && Date.now() - ultimoToque >= TEMPO) {
         descanso.hidden = false;
         irPara('normal', false);
     }
@@ -402,6 +403,99 @@ document.querySelectorAll('#mBotoes button').forEach(b =>
         }
         api('/midia/' + b.dataset.m, 'POST').catch(() => { });
     });
+
+const stream = document.getElementById('stream');
+let timerStream = null, chaveCenas = '', chaveEntradas = '', chaveMutar = '';
+const iconeMudo = m => m ? '🔇' : '🔊';
+
+function abrirStream() {
+    stream.hidden = false;
+    atualizarStream();
+    clearInterval(timerStream);
+    timerStream = setInterval(atualizarStream, 1000);
+}
+
+function fecharStream() {
+    stream.hidden = true;
+    clearInterval(timerStream);
+}
+document.getElementById('sVoltar').onclick = fecharStream;
+
+const chamarStream = (acao, nome, extra = '') =>
+    api(`/stream/${acao}?nome=${encodeURIComponent(nome)}${extra}`, 'POST').catch(() => { });
+
+async function atualizarStream() {
+    let s = null;
+    try { s = await api('/stream'); } catch { }
+    const aviso = document.getElementById('sAviso');
+    aviso.hidden = !!s?.conectado;
+    aviso.textContent = s ? (s.erro || 'OBS desconectado') : 'PC desconectado';
+    stream.classList.toggle('off', !s?.conectado);
+    if (s?.conectado) pintarStream(s);
+}
+
+function botoesDe(caixa, nomes, aoClicar) {
+    caixa.replaceChildren(...nomes.map(n => {
+        const b = document.createElement('button');
+        b.dataset.nome = n;
+        b.textContent = n;
+        b.onclick = () => aoClicar(n);
+        return b;
+    }));
+}
+
+function criarColuna(nome) {
+    const col = document.createElement('div');
+    col.className = 'sCol';
+    col.dataset.nome = nome;
+    const mudo = document.createElement('button');
+    mudo.onclick = () => chamarStream('mudo', nome);
+    const r = document.createElement('input');
+    r.type = 'range'; r.min = 0; r.max = 100;
+    r.oninput = () => {
+        r.mexeuEm = Date.now();
+        clearTimeout(r.envio);
+        r.envio = setTimeout(() => chamarStream('volume', nome, '&pct=' + r.value), 80);
+    };
+    const rotulo = document.createElement('span');
+    rotulo.textContent = nome;
+    col.append(mudo, r, rotulo);
+    return col;
+}
+
+function pintarStream(s) {
+    const cenas = document.getElementById('sCenas');
+    if (s.cenas.join('|') !== chaveCenas) {
+        chaveCenas = s.cenas.join('|');
+        botoesDe(cenas, s.cenas, n => chamarStream('cena', n));
+    }
+    for (const b of cenas.children) b.classList.toggle('atual', b.dataset.nome === s.cenaAtual);
+
+    const mutar = document.getElementById('sMutar');
+    if (s.mutar.join('|') !== chaveMutar) {
+        chaveMutar = s.mutar.join('|');
+        botoesDe(mutar, s.mutar, n => chamarStream('mudo', n));
+    }
+    for (const b of mutar.children) {
+        const mudo = s.mudos[b.dataset.nome];
+        b.textContent = `${mudo === undefined ? '❔' : iconeMudo(mudo)} ${b.dataset.nome}`;
+        b.classList.toggle('mudo', !!mudo);
+    }
+
+    const volumes = document.getElementById('sVolumes');
+    if (s.entradas.map(e => e.nome).join('|') !== chaveEntradas) {
+        chaveEntradas = s.entradas.map(e => e.nome).join('|');
+        volumes.replaceChildren(...s.entradas.map(e => criarColuna(e.nome)));
+    }
+    for (const col of volumes.children) {
+        const e = s.entradas.find(x => x.nome === col.dataset.nome);
+        if (!e) continue;
+        col.querySelector('button').textContent = iconeMudo(e.mudo);
+        col.classList.toggle('mudo', e.mudo);
+        const r = col.querySelector('input');
+        if (Date.now() - (r.mexeuEm || 0) > 2000) r.value = e.volume;
+    }
+}
 
 addEventListener('pointerdown', () => ultimoToque = Date.now());
 addEventListener('pointermove', () => ultimoToque = Date.now());
