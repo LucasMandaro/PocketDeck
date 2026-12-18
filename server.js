@@ -15,10 +15,10 @@ const lerJson = n => fs.existsSync(arq(n)) ? JSON.parse(fs.readFileSync(arq(n), 
 const botoes = () => [...lerJson('botoes.json'), ...lerJson('botoes.local.json')];
 
 
-function ajudante(script, aoResponder) {
+function ajudante(script, aoResponder, exe = 'powershell') {
   let p;
   const iniciar = () => {
-    p = spawn('powershell', ['-NoProfile', '-EncodedCommand',
+    p = spawn(exe, ['-NoProfile', '-EncodedCommand',
       Buffer.from("$ProgressPreference='SilentlyContinue'\n" + script, 'utf16le').toString('base64')],
       { windowsHide: true });
     p.stdout.on('data', d => aoResponder(String(d).trim().split(/\s+/).pop()));
@@ -330,9 +330,52 @@ const TWITCH_URL = configStream.twitch?.url || 'wss://irc-ws.chat.twitch.tv:443'
 const TWITCH_CANAL = String(configStream.twitch?.canal || '').toLowerCase().replace(/^#/, '');
 const chat = { ws: null, pronto: false, ultimoUso: 0, proximo: 1, msgs: [] };
 
+
+const SONS = configStream.sons || {};
+let tocarSom = null;
+const ultimoSom = {};
+
+function iniciarSom() {
+  let exe = 'powershell';
+  if (SONS.saidaSeparada) { 
+    const original = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const copia = arq('ps-alertas.exe');
+    try { if (!fs.existsSync(copia)) fs.copyFileSync(original, copia); exe = copia; } catch (e) { console.error(e.message); }
+  }
+  return ajudante(`
+Add-Type -AssemblyName PresentationCore
+$sons = @{}
+while ($null -ne ($linha = [Console]::In.ReadLine())) {
+  $arquivo = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($linha))
+  if (-not $sons.ContainsKey($arquivo)) {
+    $p = New-Object System.Windows.Media.MediaPlayer
+    $p.Open([Uri]$arquivo)
+    $sons[$arquivo] = $p
+  }
+  $p = $sons[$arquivo]
+  $p.Stop()
+  $p.Play()
+}`, () => { }, exe);
+}
+
+function tocarAlerta(m) {
+  const nome = SONS[m.tipo];
+  if (!nome || typeof nome !== 'string' || Date.now() - chat.ultimoUso > 15000) return;
+  if (m.tipo === 'mensagem') {
+    if ((SONS.ignorar || []).some(u => String(u).toLowerCase() === String(m.nome).toLowerCase())) return;
+    if (Date.now() - (ultimoSom.mensagem || 0) < (SONS.intervaloMensagem ?? 2) * 1000) return;
+    ultimoSom.mensagem = Date.now();
+  }
+  const arquivo = path.join(arq('sons'), nome);
+  if (!fs.existsSync(arquivo)) return;
+  tocarSom ??= iniciarSom();
+  tocarSom(Buffer.from(arquivo).toString('base64'));
+}
+
 function chatAdicionar(m) {
   chat.msgs.push({ ...m, id: chat.proximo++ });
   if (chat.msgs.length > 100) chat.msgs.shift();
+  if (m.tipo) tocarAlerta(m);
 }
 
 const desescapar = v => v.replace(/\\(.)/g, (_, c) => ({ s: ' ', ':': ';', r: '', n: '' }[c] ?? c));
@@ -352,14 +395,15 @@ function chatLinha(linha, ws) {
   if (!m) return;
   const [, prefixo, comando, , texto = ''] = m;
   const nome = tags['display-name'] || (prefixo || '').split('!')[0];
-  const alerta = (icone, t) => chatAdicionar({ alerta: true, icone, texto: t });
+  const alerta = (icone, t, tipo) => chatAdicionar({ alerta: true, icone, texto: t, tipo });
   if (comando === '001') chat.pronto = true;
   else if (comando === 'PRIVMSG') {
     const bits = Number(tags.bits) || 0;
-    if (bits) alerta('💎', `${nome} enviou ${bits} bits`);
+    if (bits) alerta('💎', `${nome} enviou ${bits} bits`, 'bits');
     chatAdicionar({
       nome, cor: tags.color || '',
-      texto: texto.replace(/^\x01ACTION (.*)\x01$/, '$1').slice(0, 300)
+      texto: texto.replace(/^\x01ACTION (.*)\x01$/, '$1').slice(0, 300),
+      tipo: bits ? '' : 'mensagem'
     });
   } else if (comando === 'USERNOTICE') {
     const extra = texto ? ` — "${texto.slice(0, 200)}"` : '';
@@ -393,6 +437,127 @@ function chatConectar() {
   ws.onmessage = ev => { for (const l of String(ev.data).split('\r\n')) if (l) chatLinha(l, ws); };
 }
 setInterval(() => { if (!chat.ws && Date.now() - chat.ultimoUso < 15000) chatConectar(); }, 5000);
+
+
+const TW_CLIENT = configStream.twitch?.clientId || '';
+const TW_ID = process.env.TW_ID_URL || 'https://id.twitch.tv';
+const TW_API = process.env.TW_API_URL || 'https://api.twitch.tv/helix';
+const TW_EVENTOS = process.env.TW_EVENTOS_URL || 'wss://eventsub.wss.twitch.tv/ws';
+const ARQ_TOKEN = arq('twitch-token.json');
+const tw = { token: null, auth: null, canalId: '', espectadores: null, ws: null, ultimoMsg: 0, espera: 0, ocupado: false };
+try { tw.token = JSON.parse(fs.readFileSync(ARQ_TOKEN, 'utf8')); } catch { }
+
+const twPost = async (url, dados) => {
+  const r = await fetch(url, { method: 'POST', body: new URLSearchParams(dados) });
+  return await r.json().catch(() => ({}));
+};
+
+function twSalvar(t) {
+  tw.token = { access_token: t.access_token, refresh_token: t.refresh_token, expira: Date.now() + (t.expires_in - 60) * 1000 };
+  fs.writeFileSync(ARQ_TOKEN, JSON.stringify(tw.token));
+}
+
+async function twAutorizar() {
+  if (tw.auth) return;
+  const escopo = 'moderator:read:followers';
+  try {
+    const d = await twPost(`${TW_ID}/oauth2/device`, { client_id: TW_CLIENT, scopes: escopo });
+    if (!d.device_code) throw new Error(d.message || 'resposta inesperada');
+    tw.auth = { codigo: d.user_code, uri: d.verification_uri };
+    console.log(`Twitch: abra ${d.verification_uri} e digite o código ${d.user_code}`);
+    const limite = Date.now() + d.expires_in * 1000;
+    while (Date.now() < limite) {
+      await new Promise(r => setTimeout(r, (d.interval || 5) * 1000));
+      const t = await twPost(`${TW_ID}/oauth2/token`, {
+        client_id: TW_CLIENT, scopes: escopo, device_code: d.device_code,
+        grant_type: 'urn:ietf:params:oauth:grant-type:device_code'
+      });
+      if (t.access_token) { twSalvar(t); console.log('Twitch: autorizado!'); break; }
+      if (t.message !== 'authorization_pending') break;
+    }
+  } catch (e) { console.log('Twitch: falha na autorização:', e.message); }
+  tw.auth = null;
+  if (!tw.token) tw.espera = Date.now() + 30000;
+}
+
+async function twToken() {
+  if (!tw.token) return null;
+  if (Date.now() < tw.token.expira) return tw.token.access_token;
+  const t = await twPost(`${TW_ID}/oauth2/token`, {
+    client_id: TW_CLIENT, grant_type: 'refresh_token', refresh_token: tw.token.refresh_token
+  });
+  if (t.access_token) { twSalvar(t); return t.access_token; }
+  if (t.status === 400 || t.status === 401) { 
+    tw.token = null;
+    try { fs.unlinkSync(ARQ_TOKEN); } catch { }
+  }
+  return null;
+}
+
+async function twApi(caminho, opcoes = {}) {
+  const token = await twToken();
+  if (!token) return null;
+  const r = await fetch(TW_API + caminho, {
+    ...opcoes,
+    headers: { Authorization: 'Bearer ' + token, 'Client-Id': TW_CLIENT, 'Content-Type': 'application/json' }
+  });
+  return await r.json().catch(() => null);
+}
+
+function twEventos(url = `${TW_EVENTOS}?keepalive_timeout_seconds=30`, antigo = null) {
+  let ws;
+  try { ws = new WebSocket(url); } catch { return; }
+  if (!antigo) tw.ws = ws;
+  tw.ultimoMsg = Date.now();
+  const fechou = () => { if (tw.ws === ws) tw.ws = null; };
+  ws.onclose = fechou;
+  ws.onerror = () => fechou();
+  ws.onmessage = async ev => {
+    tw.ultimoMsg = Date.now();
+    let m;
+    try { m = JSON.parse(ev.data); } catch { return; }
+    const tipo = m.metadata?.message_type;
+    if (tipo === 'session_welcome') {
+      if (antigo) { tw.ws = ws; antigo.onmessage = null; antigo.close(); return; }
+      const r = await twApi('/eventsub/subscriptions', {
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'channel.follow', version: '2',
+          condition: { broadcaster_user_id: tw.canalId, moderator_user_id: tw.canalId },
+          transport: { method: 'websocket', session_id: m.payload.session.id }
+        })
+      });
+      if (!r?.data) {
+        console.log('Twitch: não consegui ativar o alerta de follow:', r?.message || 'sem resposta');
+        tw.espera = Date.now() + 60000;
+        ws.close();
+      }
+    } else if (tipo === 'session_reconnect') twEventos(m.payload.session.reconnect_url, ws);
+    else if (tipo === 'notification' && m.metadata.subscription_type === 'channel.follow')
+            chatAdicionar({ alerta: true, icone: '💜', texto: `${m.payload.event.user_name} seguiu o canal`, tipo: 'follow' });
+  };
+}
+
+let twUltimaConsulta = 0;
+setInterval(async () => {
+  if (!TW_CLIENT || !TWITCH_CANAL || tw.ocupado || Date.now() - chat.ultimoUso > 15000) return;
+  tw.ocupado = true;
+  try {
+    if (tw.ws && Date.now() - tw.ultimoMsg > 45000) { tw.ws.onmessage = null; tw.ws.close(); tw.ws = null; }
+    if (!tw.token) { if (Date.now() >= tw.espera) twAutorizar(); return; }
+    if (!tw.canalId) {
+      const u = await twApi(`/users?login=${encodeURIComponent(TWITCH_CANAL)}`);
+      tw.canalId = u?.data?.[0]?.id || '';
+      if (!tw.canalId) return;
+    }
+    if (!tw.ws && Date.now() >= tw.espera) twEventos();
+    if (Date.now() - twUltimaConsulta > 30000) {
+      twUltimaConsulta = Date.now();
+      const s = await twApi(`/streams?user_login=${encodeURIComponent(TWITCH_CANAL)}`);
+      if (s?.data) tw.espectadores = s.data[0]?.viewer_count ?? null;
+    }
+  } catch { } finally { tw.ocupado = false; }
+}, 5000);
 
 const versao = () => ['index.html', 'botoes.json', 'img/fundo.gif']
   .map(n => fs.existsSync(arq(n)) ? fs.statSync(arq(n)).mtimeMs : 0).join('-');
@@ -477,7 +642,8 @@ http.createServer((req, res) => {
       const desde = Number(url.searchParams.get('desde')) || 0;
       return responder(200, {
         ativo: !!TWITCH_CANAL, conectado: chat.pronto,
-        ultimo: chat.proximo - 1, msgs: chat.msgs.filter(m => m.id > desde)
+        ultimo: chat.proximo - 1, msgs: chat.msgs.filter(m => m.id > desde),
+        twitchApi: !!TW_CLIENT, espectadores: tw.espectadores, autorizar: tw.auth
       });
     }
     if (req.method === 'POST' && url.pathname.startsWith('/stream/')) {

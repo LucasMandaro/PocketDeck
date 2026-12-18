@@ -2,5 +2,15 @@
     "obs": {"porta": 4455, "senha": ""},
     "volumes": ["Discord", "Game", "MIC", "OperaGX"],
     "ocultarCenas": ["[NS]Audio"],
-    "twitch": {"canal": ""}
+    "twitch": {"canal": "", "clientId": ""},
+    "sons": {
+        "saidaSeparada": true,
+        "intervaloMensagem": 2,
+        "ignorar": ["Nightbot", "StreamElements"],
+        "mensagem": "alertas/mensagem.mp3",
+        "follow": "alertas/follow.mp3",
+        "sub": "alertas/sub.mp3",
+        "raid": "alertas/raid.mp3",
+        "bits": "alertas/bits.mp3"
+}
 }

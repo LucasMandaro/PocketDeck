@@ -498,7 +498,24 @@ function pintarStream(s) {
     }
 }
 
-let ultimoChat = 0;
+let ultimoChat = 0, chatCarregado = false;
+const filaBanner = [];
+let bannerAtivo = false;
+function mostrarBanner(texto) {
+    filaBanner.push(texto);
+    if (filaBanner.length > 3) filaBanner.shift();
+    if (bannerAtivo) return;
+    bannerAtivo = true;
+    const b = document.getElementById('sBanner');
+    const proximo = () => {
+        const t = filaBanner.shift();
+        b.hidden = !t;
+        if (!t) { bannerAtivo = false; return; }
+        b.textContent = t;
+        setTimeout(proximo, 5000);
+    };
+    proximo();
+}
 const corLegivel = c => {
     const n = parseInt(String(c).slice(1), 16);
     if (!/^#[0-9a-f]{6}$/i.test(c)) return '#c99cff';
@@ -524,12 +541,23 @@ async function atualizarChat() {
     let c;
     try { c = await api('/chat?desde=' + ultimoChat); } catch { return; }
     const aviso = document.getElementById('cAviso');
-    aviso.hidden = c.ativo && c.conectado;
-    aviso.textContent = !c.ativo ? 'Defina twitch.canal no stream.json para ver o chat.' : 'Conectando ao chat...';
+    const textoAviso = !c.ativo ? 'Defina twitch.canal no stream.json para ver o chat.'
+        : !c.conectado ? 'Conectando ao chat...'
+            : c.autorizar ? `Autorize os alertas: abra ${c.autorizar.uri} no PC e digite ${c.autorizar.codigo}` : '';
+    aviso.hidden = !textoAviso;
+    aviso.textContent = textoAviso;
+    const esp = document.getElementById('sEsp');
+    esp.hidden = !c.twitchApi;
+    esp.textContent = '👁 ' + (c.espectadores ?? '--');
     if (c.ultimo < ultimoChat) { ultimoChat = 0; return; }
     const caixa = document.getElementById('cMsgs');
     const perto = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 40;
-    for (const m of c.msgs) { caixa.append(criarMsg(m)); ultimoChat = m.id; }
+    for (const m of c.msgs) {
+        caixa.append(criarMsg(m));
+        if (m.alerta && chatCarregado) mostrarBanner(`${m.icone} ${m.texto}`);
+        ultimoChat = m.id;
+    }
+    chatCarregado = true;
     while (caixa.children.length > 60) caixa.firstChild.remove();
     if (perto) caixa.scrollTop = caixa.scrollHeight;
 }

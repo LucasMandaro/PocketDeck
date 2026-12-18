@@ -11,7 +11,7 @@ Transforme um celular antigo em um deck para controlar o PC pelo navegador.
 - Pastas de botões
 - Tela de descanso com relógio, medidores, o app em uso, prazos e o player de música com capa
 - Bateria e temperatura do celular
-- Modo stream: volumes e cenas do OBS e chat da Twitch
+- Modo stream: volumes e cenas do OBS, chat da Twitch, contador de espectadores, alertas de follow e sons para cada alerta
 
 ## Requisitos
 
@@ -116,7 +116,7 @@ O botão **Voltar** é criado automaticamente.
 
 ## Modo stream
 
-Controla o OBS e mostra o chat da Twitch pelo celular. A tela se divide em três colunas: os volumes das fontes de áudio à esquerda (cada barra com o seu botão de mutar), o chat no meio e as cenas à direita. O botão ✕ no canto inferior direito sai do modo. Enquanto ele estiver aberto, a tela de descanso não aparece.
+Controla o OBS e mostra o chat da Twitch pelo celular.
 
 1. No OBS, abra **Ferramentas > Configurações do Servidor WebSocket**, marque **Ativar** e defina uma senha.
 2. Copie `stream.exemplo.json` e dê à cópia o nome `stream.json`.
@@ -127,7 +127,8 @@ Controla o OBS e mostra o chat da Twitch pelo celular. A tela se divide em três
   "obs": { "porta": 4455, "senha": "SUA_SENHA" },
   "volumes": ["Mic/Aux", "Áudio do desktop", "Música"],
   "ocultarCenas": ["Cena de áudio"],
-  "twitch": { "canal": "seucanal" }
+  "twitch": { "canal": "seucanal", "clientId": "" },
+  "sons": { "mensagem": "alertas/mensagem.mp3", "follow": "alertas/follow.mp3" }
 }
 ```
 
@@ -141,6 +142,7 @@ Controla o OBS e mostra o chat da Twitch pelo celular. A tela se divide em três
 - `ocultarCenas`: cenas que não devem aparecer nos botões.
 - `mutar` (opcional): fontes que ganham um botão de mutar na coluna das cenas, além do botão de cada barra.
 - `twitch.canal`: o nome do seu canal, sem o `#`.
+- `twitch.clientId` (opcional): liga o contador de espectadores e os alertas de follow. Veja a seção abaixo.
 - Os nomes das fontes e das cenas precisam ser iguais aos do OBS, inclusive maiúsculas e acentos.
 
 Se o OBS estiver fechado, aparece "OBS desconectado" e o deck reconecta sozinho quando ele abrir.
@@ -148,6 +150,43 @@ Se o OBS estiver fechado, aparece "OBS desconectado" e o deck reconecta sozinho 
 ### Chat
 
 O chat é lido sem login. Cada mensagem mostra o nome na cor da pessoa, e bits, inscrições, presentes de inscrição e raids aparecem destacados. Os emotes aparecem como texto. O deck guarda as últimas 100 mensagens. Sem o campo `twitch.canal`, o chat mostra um aviso no lugar das mensagens.
+
+### Espectadores e alertas de follow
+
+O chat é lido sem login, mas o contador de espectadores e os alertas de follow precisam de uma autorização única da sua conta da Twitch.
+
+1. Em [dev.twitch.tv/console](https://dev.twitch.tv/console), crie um aplicativo. Em **OAuth Redirect URLs** coloque `http://localhost`, em **Category** escolha `Application Integration` e em **Client Type** escolha **Public**.
+2. Copie o **Client ID** para `twitch.clientId` no `stream.json`.
+3. Reinicie o servidor e abra o modo stream. O terminal e o topo do chat mostram um link e um código.
+4. No PC, abra o link, digite o código e autorize, logado na conta dona do canal.
+
+O contador aparece ao lado do ✕ e é atualizado a cada 30 segundos. Ele mostra `--` quando a live está offline. Follows, inscrições, raids e bits aparecem como linha no chat e como uma faixa por 5 segundos. Os alertas só chegam com o modo stream aberto.
+
+A autorização fica em `twitch-token.json` e se renova sozinha. Se o deck ficar 30 dias sem abrir o modo stream, será preciso autorizar de novo.
+
+### Sons dos alertas
+
+O PC pode tocar um som diferente para cada tipo de alerta. Coloque os arquivos `.mp3` ou `.wav` na pasta `sons` (pode usar uma subpasta, como `sons/alertas`) e indique o nome de cada um no campo `sons` do `stream.json`:
+
+```json
+"sons": {
+  "saidaSeparada": true,
+  "intervaloMensagem": 2,
+  "ignorar": ["Nightbot"],
+  "mensagem": "alertas/mensagem.mp3",
+  "follow": "alertas/follow.mp3",
+  "sub": "alertas/sub.mp3",
+  "raid": "alertas/raid.mp3",
+  "bits": "alertas/bits.mp3"
+}
+```
+
+- `mensagem`, `follow`, `sub`, `raid` e `bits`: o arquivo de cada tipo. Se você tirar a linha de um tipo, ele fica sem som. O `sub` vale também para renovações e presentes de inscrição.
+- `intervaloMensagem`: o tempo mínimo, em segundos, entre dois sons de mensagem. O padrão é 2.
+- `ignorar`: usuários que não tocam som, como bots.
+- `saidaSeparada`: faz os alertas saírem por um programa separado do soundboard, o `ps-alertas.exe`, que o servidor cria sozinho. Assim você escolhe uma saída de áudio só para ele em **Configurações > Sistema > Som > Volume do app e preferências do dispositivo**. O programa aparece na lista como **Windows PowerShell**, depois do primeiro som.
+
+Os sons só tocam com o modo stream aberto.
 
 ## Bateria e temperatura do celular
 
@@ -205,4 +244,4 @@ A `data` usa o formato `ano-mês-dia`. `adicionado` e `descricao` são opcionais
 
 ## Segurança
 
-Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt` nem o script do Termux com o PIN. O `prazos.json` e o `stream.json` (que guarda a senha do OBS) já ficam fora do Git.
+Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt` nem o script do Termux com o PIN. O `prazos.json`, o `stream.json` (que guarda a senha do OBS), o `twitch-token.json` (que guarda a autorização da Twitch) e o `ps-alertas.exe` já ficam fora do Git.

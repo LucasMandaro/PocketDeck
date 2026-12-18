@@ -547,6 +547,45 @@ body.trava>* {
     font-size: 22px;
 }
 
+#sEsp {
+    position: fixed;
+    right: 64px;
+    bottom: 8px;
+    z-index: 1;
+    height: 48px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    border-radius: 10px;
+    border: 1px solid rgba(180, 110, 255, .3);
+    background: #1c0f30;
+    font-size: 18px;
+}
+
+#sEsp[hidden] {
+    display: none;
+}
+
+#sBanner {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    max-width: 70vw;
+    padding: 10px 18px;
+    border-radius: 12px;
+    border: 1px solid #ffb84d;
+    background: #2a1245;
+    color: #fff;
+    font-size: 20px;
+    text-align: center;
+}
+
+#sBanner[hidden] {
+    display: none;
+}
+
 @media (orientation: landscape) {
     #painel {
         height: calc(100vh - 80px);
