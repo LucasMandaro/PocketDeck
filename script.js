@@ -432,6 +432,7 @@ async function atualizarStream() {
     aviso.textContent = s ? (s.erro || 'OBS desconectado') : 'PC desconectado';
     stream.classList.toggle('off', !s?.conectado);
     if (s?.conectado) pintarStream(s);
+    atualizarChat();
 }
 
 function botoesDe(caixa, nomes, aoClicar) {
@@ -496,6 +497,48 @@ function pintarStream(s) {
         if (Date.now() - (r.mexeuEm || 0) > 2000) r.value = e.volume;
     }
 }
+
+let ultimoChat = 0;
+const corLegivel = c => {
+    const n = parseInt(String(c).slice(1), 16);
+    if (!/^#[0-9a-f]{6}$/i.test(c)) return '#c99cff';
+    return .299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255) > 90 ? c : '#c99cff';
+};
+
+function criarMsg(m) {
+    const el = document.createElement('div');
+    el.className = 'cMsg' + (m.alerta ? ' alerta' : '');
+    const icone = document.createElement('span');
+    icone.className = 'cIcone';
+    icone.textContent = m.alerta ? m.icone : '🟣';
+    el.append(icone);
+    if (m.alerta) { el.append(m.texto); return el; }
+    const nome = document.createElement('b');
+    nome.textContent = m.nome;
+    nome.style.color = corLegivel(m.cor);
+    el.append(nome, ' ', m.texto);
+    return el;
+}
+
+async function atualizarChat() {
+    let c;
+    try { c = await api('/chat?desde=' + ultimoChat); } catch { return; }
+    const aviso = document.getElementById('cAviso');
+    aviso.hidden = c.ativo && c.conectado;
+    aviso.textContent = !c.ativo ? 'Defina twitch.canal no stream.json para ver o chat.' : 'Conectando ao chat...';
+    if (c.ultimo < ultimoChat) { ultimoChat = 0; return; }
+    const caixa = document.getElementById('cMsgs');
+    const perto = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 40;
+    for (const m of c.msgs) { caixa.append(criarMsg(m)); ultimoChat = m.id; }
+    while (caixa.children.length > 60) caixa.firstChild.remove();
+    if (perto) caixa.scrollTop = caixa.scrollHeight;
+}
+
+let ultimoClique = 0;
+document.addEventListener('click', e => {
+    if (Date.now() - ultimoClique < 600) { e.stopPropagation(); e.preventDefault(); return; }
+    ultimoClique = Date.now();
+}, true);
 
 addEventListener('pointerdown', () => ultimoToque = Date.now());
 addEventListener('pointermove', () => ultimoToque = Date.now());

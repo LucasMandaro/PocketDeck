@@ -11,7 +11,7 @@ Transforme um celular antigo em um deck para controlar o PC pelo navegador.
 - Pastas de botões
 - Tela de descanso com relógio, medidores, o app em uso, prazos e o player de música com capa
 - Bateria e temperatura do celular
-- Modo stream: volumes, cenas e mutar do OBS
+- Modo stream: volumes e cenas do OBS e chat da Twitch
 
 ## Requisitos
 
@@ -116,25 +116,38 @@ O botão **Voltar** é criado automaticamente.
 
 ## Modo stream
 
-Controla o OBS pelo celular: volume de cada fonte de áudio, troca de cena e botões de mutar. A tela se divide em três colunas, com os volumes à esquerda, o espaço do chat no meio e as cenas e os botões de mutar à direita. O botão ✕ no canto inferior direito sai do modo. Enquanto ele estiver aberto, a tela de descanso não aparece.
+Controla o OBS e mostra o chat da Twitch pelo celular. A tela se divide em três colunas: os volumes das fontes de áudio à esquerda (cada barra com o seu botão de mutar), o chat no meio e as cenas à direita. O botão ✕ no canto inferior direito sai do modo. Enquanto ele estiver aberto, a tela de descanso não aparece.
 
 1. No OBS, abra **Ferramentas > Configurações do Servidor WebSocket**, marque **Ativar** e defina uma senha.
 2. Copie `stream.exemplo.json` e dê à cópia o nome `stream.json`.
-3. Preencha a porta e a senha do OBS e os nomes das suas fontes e cenas:
+3. Preencha a porta e a senha do OBS, os nomes das suas fontes e cenas e o seu canal da Twitch:
 
 ```json
 {
   "obs": { "porta": 4455, "senha": "SUA_SENHA" },
   "volumes": ["Mic/Aux", "Áudio do desktop", "Música"],
-  "ocultarCenas": ["Cena de áudio"]
+  "ocultarCenas": ["Cena de áudio"],
+  "twitch": { "canal": "seucanal" }
 }
 ```
 
-- `volumes`: as fontes que ganham uma barra de volume, na ordem escrita.
-- `ocultarCenas`: cenas que não devem aparecer nos botões.
-- Os nomes precisam ser iguais aos do OBS, inclusive maiúsculas e acentos.
+4. Adicione o botão no `botoes.json`:
 
-Se o OBS estiver fechado, aparece "OBS desconectado" e o deck reconecta sozinho quando ele abrir. O `stream.json` fica fora do Git.
+```json
+{ "id": "stream", "nome": "Stream", "icone": "🔴", "modoStream": true }
+```
+
+- `volumes`: as fontes que ganham uma barra de volume, na ordem escrita. Se você não colocar este campo, o deck usa a lista do `mutar`, se existir, ou mostra todas as fontes.
+- `ocultarCenas`: cenas que não devem aparecer nos botões.
+- `mutar` (opcional): fontes que ganham um botão de mutar na coluna das cenas, além do botão de cada barra.
+- `twitch.canal`: o nome do seu canal, sem o `#`.
+- Os nomes das fontes e das cenas precisam ser iguais aos do OBS, inclusive maiúsculas e acentos.
+
+Se o OBS estiver fechado, aparece "OBS desconectado" e o deck reconecta sozinho quando ele abrir.
+
+### Chat
+
+O chat é lido sem login. Cada mensagem mostra o nome na cor da pessoa, e bits, inscrições, presentes de inscrição e raids aparecem destacados. Os emotes aparecem como texto. O deck guarda as últimas 100 mensagens. Sem o campo `twitch.canal`, o chat mostra um aviso no lugar das mensagens.
 
 ## Bateria e temperatura do celular
 
@@ -166,6 +179,7 @@ A bateria aparece no canto superior direito, nas duas telas, e some se o script 
 - Depois de 2 minutos sem toques, aparece a tela de descanso. Para sair, toque no botão ✕ no canto superior esquerdo.
 - Para a tela não apagar durante o carregamento, ative **Permanecer ativo** nas opções do desenvolvedor.
 - Para trocar o fundo, substitua `img/fundo.gif` (ou altere o nome no `index.html`).
+- Cliques com menos de 0,6 segundo de intervalo são ignorados, para evitar toques fantasma.
 
 ### Tela de descanso
 

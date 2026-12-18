@@ -326,6 +326,74 @@ const estadoStream = () => {
   };
 };
 
+const TWITCH_URL = configStream.twitch?.url || 'wss://irc-ws.chat.twitch.tv:443';
+const TWITCH_CANAL = String(configStream.twitch?.canal || '').toLowerCase().replace(/^#/, '');
+const chat = { ws: null, pronto: false, ultimoUso: 0, proximo: 1, msgs: [] };
+
+function chatAdicionar(m) {
+  chat.msgs.push({ ...m, id: chat.proximo++ });
+  if (chat.msgs.length > 100) chat.msgs.shift();
+}
+
+const desescapar = v => v.replace(/\\(.)/g, (_, c) => ({ s: ' ', ':': ';', r: '', n: '' }[c] ?? c));
+
+function chatLinha(linha, ws) {
+  const tags = {};
+  if (linha[0] === '@') {
+    const i = linha.indexOf(' ');
+    for (const kv of linha.slice(1, i).split(';')) {
+      const j = kv.indexOf('=');
+      tags[j < 0 ? kv : kv.slice(0, j)] = j < 0 ? '' : desescapar(kv.slice(j + 1));
+    }
+    linha = linha.slice(i + 1);
+  }
+  if (linha.startsWith('PING')) return ws.send('PONG :tmi.twitch.tv');
+  const m = linha.match(/^(?::(\S+) )?(\S+) (\S+)(?: :(.*))?$/);
+  if (!m) return;
+  const [, prefixo, comando, , texto = ''] = m;
+  const nome = tags['display-name'] || (prefixo || '').split('!')[0];
+  const alerta = (icone, t) => chatAdicionar({ alerta: true, icone, texto: t });
+  if (comando === '001') chat.pronto = true;
+  else if (comando === 'PRIVMSG') {
+    const bits = Number(tags.bits) || 0;
+    if (bits) alerta('💎', `${nome} enviou ${bits} bits`);
+    chatAdicionar({
+      nome, cor: tags.color || '',
+      texto: texto.replace(/^\x01ACTION (.*)\x01$/, '$1').slice(0, 300)
+    });
+  } else if (comando === 'USERNOTICE') {
+    const extra = texto ? ` — "${texto.slice(0, 200)}"` : '';
+    const id = tags['msg-id'];
+    if (id === 'sub') alerta('⭐', `${nome} se inscreveu${extra}`);
+    else if (id === 'resub')
+      alerta('⭐', `${nome} renovou a inscrição (${tags['msg-param-cumulative-months']} meses)${extra}`);
+    else if (id === 'subgift' && !tags['msg-param-community-gift-id'])
+      alerta('🎁', `${nome} deu uma inscrição para ${tags['msg-param-recipient-display-name']}`);
+    else if (id === 'submysterygift')
+      alerta('🎁', `${nome} deu ${tags['msg-param-mass-gift-count']} inscrições`);
+    else if (id === 'raid')
+      alerta('🚀', `${tags['msg-param-displayName'] || nome} fez uma raid com ${tags['msg-param-viewerCount']} pessoas`);
+  }
+}
+
+function chatConectar() {
+  if (!TWITCH_CANAL || chat.ws) return;
+  let ws;
+  try { ws = new WebSocket(TWITCH_URL); } catch { return; }
+  chat.ws = ws;
+  const fechou = () => { if (chat.ws === ws) { chat.ws = null; chat.pronto = false; } };
+  ws.onopen = () => {
+    ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+    ws.send('PASS SCHMOOPIIE');
+    ws.send(`NICK justinfan${10000 + Math.floor(Math.random() * 80000)}`);
+    ws.send(`JOIN #${TWITCH_CANAL}`);
+  };
+  ws.onclose = fechou;
+  ws.onerror = () => fechou();
+  ws.onmessage = ev => { for (const l of String(ev.data).split('\r\n')) if (l) chatLinha(l, ws); };
+}
+setInterval(() => { if (!chat.ws && Date.now() - chat.ultimoUso < 15000) chatConectar(); }, 5000);
+
 const versao = () => ['index.html', 'botoes.json', 'img/fundo.gif']
   .map(n => fs.existsSync(arq(n)) ? fs.statSync(arq(n)).mtimeMs : 0).join('-');
 
@@ -401,6 +469,16 @@ http.createServer((req, res) => {
       obs.ultimoUso = Date.now();
       obsConectar();
       return responder(200, estadoStream());
+    }
+
+    if (url.pathname === '/chat') {
+      chat.ultimoUso = Date.now();
+      chatConectar();
+      const desde = Number(url.searchParams.get('desde')) || 0;
+      return responder(200, {
+        ativo: !!TWITCH_CANAL, conectado: chat.pronto,
+        ultimo: chat.proximo - 1, msgs: chat.msgs.filter(m => m.id > desde)
+      });
     }
     if (req.method === 'POST' && url.pathname.startsWith('/stream/')) {
       const nome = url.searchParams.get('nome') || '';

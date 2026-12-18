@@ -430,12 +430,51 @@ body.trava>* {
 #sChat {
     min-height: 0;
     display: flex;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column;
+    justify-content: flex-end;
     overflow: hidden;
-    color: #8f6cb8;
     border-radius: 10px;
-    border: 1px dashed rgba(180, 110, 255, .5);
+    border: 1px solid rgba(180, 110, 255, .3);
+    background: rgba(13, 5, 23, .6);
+    font-size: 14px;
+    text-align: left;
+}
+
+#cAviso {
+    padding: 12px;
+    color: #8f6cb8;
+    text-align: center;
+}
+
+#cMsgs {
+    min-height: 0;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+    touch-action: pan-y;
+    scrollbar-width: none;
+}
+
+#cMsgs::-webkit-scrollbar {
+    display: none;
+}
+
+.cMsg {
+    overflow-wrap: anywhere;
+}
+
+.cIcone {
+    margin-right: 4px;
+}
+
+.cMsg.alerta {
+    padding: 4px 8px;
+    border-radius: 8px;
+    color: #fff;
+    background: rgba(255, 184, 77, .18);
+    border: 1px solid #ffb84d;
 }
 
 #sBotoes {
