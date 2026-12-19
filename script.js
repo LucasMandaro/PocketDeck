@@ -1,8 +1,12 @@
 const status = document.getElementById('status');
 let pin = localStorage.getItem('pin') || '';
 
-async function api(url, method = 'GET') {
-    const r = await fetch(url, { method, headers: { 'x-pin': pin } });
+async function api(url, method = 'GET', corpo) {
+    const r = await fetch(url, {
+        method,
+        headers: { 'x-pin': pin, ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+        body: corpo ? JSON.stringify(corpo) : undefined
+    });
     const dados = await r.json();
     if (r.status === 401) { localStorage.removeItem('pin'); pin = ''; }
     if (!r.ok) throw new Error(dados.erro);
@@ -60,7 +64,7 @@ async function carregar() {
                     movendo?.classList.remove('movendo');
                     movendo = el;
                     el.classList.add('movendo');
-                    navigator.vibrate?.(80);
+                    vibrar(80);
                 }, 500);
             };
             el.onpointerup = el.onpointercancel = el.onpointerleave = () => clearTimeout(timer);
@@ -86,7 +90,7 @@ async function carregar() {
                     pagina = 0;
                     return mostrar();
                 }
-                navigator.vibrate?.(30);
+                vibrar(30);
                 try {
                     await api('/acao/' + b.id, 'POST');
                     status.textContent = '';
@@ -213,19 +217,17 @@ function pintarVolume() {
 }
 
 const descanso = document.getElementById('descanso');
-const TEMPO = 2 * 60 * 1000;
 let ultimoToque = Date.now();
 
 const slides = ['normal', 'prazos', 'musica'];
 let prazos = [];
 let idSlide = 'normal', trocaEm = Date.now(), musicaAtual = null;
 let capaVista = null, posBase = 0, posEm = 0, durMusica = 0;
-const DURACAO = 15000, PAUSA_MANUAL = 30000;
 const formatar = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const disponiveis = () => slides.filter(s =>
     s === 'normal' ||
-    (s === 'prazos' && prazos.length) ||
-    (s === 'musica' && (musicaAtual?.tocando || idSlide === 'musica')));
+    (s === 'prazos' && cfg.descanso.prazos && prazos.length) ||
+    (s === 'musica' && cfg.descanso.musica && (musicaAtual?.tocando || idSlide === 'musica')));
 
 function irPara(nome, manual) {
     idSlide = nome;
@@ -336,14 +338,15 @@ function atualizarTela() {
     document.getElementById('dHora').textContent =
         new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-    if (descanso.hidden && document.getElementById('stream').hidden && Date.now() - ultimoToque >= TEMPO) {
+    if (descanso.hidden && document.getElementById('stream').hidden && document.getElementById('cfg').hidden &&
+        cfg.descanso.esperaMin > 0 && Date.now() - ultimoToque >= cfg.descanso.esperaMin * 60000) {
         descanso.hidden = false;
         irPara('normal', false);
     }
 
     const semToque = Date.now() - ultimoToque >= PAUSA_MANUAL;
     if (semToque) {
-        const auto = slides.filter(s => s === 'normal' || (s === 'prazos' && prazos.length) || (s === 'musica' && musicaAtual?.tocando));
+        const auto = slides.filter(s => s === 'normal' || (s === 'prazos' && cfg.descanso.prazos && prazos.length) || (s === 'musica' && cfg.descanso.musica && musicaAtual?.tocando));
         if (!auto.includes(idSlide)) irPara('normal', false);
         else if (auto.length > 1 && Date.now() - trocaEm >= DURACAO)
             irPara(auto[(auto.indexOf(idSlide) + 1) % auto.length], false);
@@ -379,9 +382,11 @@ descanso.addEventListener('touchend', e => {
     if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) virarSlide(dx < 0 ? 1 : -1);
     else if (Math.abs(dy) > 50 && Math.abs(dy) > 1.5 * Math.abs(dx)) {
         if (rolavel && !(dy > 0 && noTopo)) return;
-        if (dy > 0) irPara(idSlide === 'prazos' ? 'normal' : 'musica', true);
-        else if (idSlide === 'musica') irPara('normal', true);
-        else if (prazos.length) irPara('prazos', true);
+        if (dy > 0) {
+            if (idSlide === 'prazos') irPara('normal', true);
+            else if (cfg.descanso.musica) irPara('musica', true);
+        } else if (idSlide === 'musica') irPara('normal', true);
+        else if (prazos.length && cfg.descanso.prazos) irPara('prazos', true);
     }
 });
 descanso.addEventListener('touchcancel', () => { inicio = null; });
@@ -512,7 +517,7 @@ function mostrarBanner(texto) {
         b.hidden = !t;
         if (!t) { bannerAtivo = false; return; }
         b.textContent = t;
-        setTimeout(proximo, 5000);
+        setTimeout(proximo, cfg.stream.bannerSeg * 1000);
     };
     proximo();
 }
@@ -547,7 +552,7 @@ async function atualizarChat() {
     aviso.hidden = !textoAviso;
     aviso.textContent = textoAviso;
     const esp = document.getElementById('sEsp');
-    esp.hidden = !c.twitchApi;
+    esp.hidden = !c.twitchApi || !cfg.stream.contador;
     esp.textContent = '👁 ' + (c.espectadores ?? '--');
     if (c.ultimo < ultimoChat) { ultimoChat = 0; return; }
     const caixa = document.getElementById('cMsgs');
@@ -564,9 +569,181 @@ async function atualizarChat() {
 
 let ultimoClique = 0;
 document.addEventListener('click', e => {
-    if (Date.now() - ultimoClique < 600) { e.stopPropagation(); e.preventDefault(); return; }
+    if (Date.now() - ultimoClique < cfg.toque.atrasoMS) { e.stopPropagation(); e.preventDefault(); return; }
     ultimoClique = Date.now();
 }, true);
+
+let cfg = {
+    soundboard: { volume: 100 },
+    alertas: {
+        intervaloMensagem: 2, mensagem: { on: true, vol: 70 }, follow: { on: true, vol: 100 },
+        sub: { on: true, vol: 100 }, raid: { on: true, vol: 100 }, bits: { on: true, vol: 100 }
+    },
+    stream: { bannerSeg: 5, fonteChat: 14, contador: true },
+    descanso: { esperaMin: 2, trocaSeg: 15, pausaSeg: 30, prazos: true, musica: true },
+    toque: { atrasoMs: 600, vibrar: true },
+    existe: {}
+};
+const vibrar = ms => { if (cfg.toque.vibrar) navigator.vibrate?.(ms); };
+const pegar = (o, caminho) => caminho.split('.').reduce((a, k) => a?.[k], o);
+const definir = (o, caminho, v) => {
+    const ks = caminho.split('.'), ultimo = ks.pop();
+    ks.reduce((a, k) => a[k], o)[ultimo] = v;
+};
+
+function aplicarCfg() {
+    document.getElementById('sChat').style.fontSize = cfg.stream.fonteChat + 'px';
+}
+
+async function carregarCfg() {
+    try { cfg = await api('/config'); aplicarCfg(); } catch { }
+}
+
+let envioCfg = null;
+function salvarCfg(caminho, valor) {
+    definir(cfg, caminho, valor);
+    aplicarCfg();
+    clearTimeout(envioCfg);
+    envioCfg = setTimeout(() => {
+        const { existe, ...dados } = cfg;
+        api('/config', 'POST', dados).catch(() => { });
+    }, 300);
+}
+
+const segundos = v => v + ' s';
+const CFG_ABAS = [
+    {
+        nome: 'Soundboard', itens: [
+            { t: 'vol', c: 'soundboard.volume', r: 'Volume dos sons', teste: 'soundboard' }
+        ]
+    },
+    {
+        nome: 'Modo stream', itens: [
+            { t: 'sec', r: 'Volume dos avisos' },
+            { t: 'aviso', c: 'alertas.mensagem', r: 'Mensagem', teste: 'mensagem' },
+            { t: 'aviso', c: 'alertas.follow', r: 'Follow', teste: 'follow' },
+            { t: 'aviso', c: 'alertas.sub', r: 'Inscrição', teste: 'sub' },
+            { t: 'aviso', c: 'alertas.raid', r: 'Raid', teste: 'raid' },
+            { t: 'aviso', c: 'alertas.bits', r: 'Bits', teste: 'bits' },
+            { t: 'sec', r: 'Geral' },
+            { t: 'num', c: 'alertas.intervaloMensagem', r: 'Intervalo entre sons de mensagem', min: 0, max: 30, passo: 1, fmt: segundos },
+            { t: 'num', c: 'stream.bannerSeg', r: 'Duração da faixa de alerta', min: 2, max: 15, passo: 1, fmt: segundos },
+            { t: 'num', c: 'stream.fonteChat', r: 'Tamanho da letra do chat', min: 10, max: 28, passo: 1, fmt: v => v + ' px' },
+            { t: 'sw', c: 'stream.contador', r: 'Mostrar espectadores' }
+        ]
+    },
+    {
+        nome: 'Tela de descanso', itens: [
+            { t: 'num', c: 'descanso.esperaMin', r: 'Abrir após ficar parado', min: 0, max: 30, passo: 1, fmt: v => v ? v + ' min' : 'nunca' },
+            { t: 'num', c: 'descanso.trocaSeg', r: 'Trocar de slide a cada', min: 5, max: 60, passo: 5, fmt: segundos },
+            { t: 'num', c: 'descanso.pausaSeg', r: 'Voltar a trocar após o toque', min: 10, max: 120, passo: 5, fmt: segundos },
+            { t: 'sw', c: 'descanso.prazos', r: 'Mostrar prazos' },
+            { t: 'sw', c: 'descanso.musica', r: 'Mostrar música' }
+        ]
+    },
+    {
+        nome: 'Toque', itens: [
+            { t: 'num', c: 'toque.atrasoMs', r: 'Atraso entre toques', min: 0, max: 1500, passo: 50, fmt: v => v ? v + ' ms' : 'desligado' },
+            { t: 'sw', c: 'toque.vibrar', r: 'Vibrar ao tocar' }
+        ]
+    }
+];
+
+const criarEl = (tag, classe, texto) => {
+    const el = document.createElement(tag);
+    if (classe) el.className = classe;
+    if (texto != null) el.textContent = texto;
+    return el;
+};
+
+function criarRange(caminho, min, max, passo, fmt) {
+    const r = criarEl('input');
+    r.type = 'range';
+    r.min = min; r.max = max; r.step = passo;
+    r.value = pegar(cfg, caminho);
+    const valor = criarEl('b');
+    const mostrar = () => valor.textContent = fmt(Number(r.value));
+    mostrar();
+    r.oninput = () => { mostrar(); definir(cfg, caminho, Number(r.value)); };
+    r.onchange = () => salvarCfg(caminho, Number(r.value));
+    return [r, valor];
+}
+
+function criarSwitch(caminho) {
+    const c = criarEl('input');
+    c.type = 'checkbox';
+    c.checked = !!pegar(cfg, caminho);
+    c.onchange = () => salvarCfg(caminho, c.checked);
+    return c;
+}
+
+function criarTeste(tipo, caminhoVolume) {
+    const b = criarEl('button', '', '▶');
+    b.setAttribute('aria-label', 'Testar');
+    b.disabled = !cfg.existe[tipo];
+    b.onclick = () => api(`/config/teste?tipo=${tipo}&vol=${pegar(cfg, caminhoVolume)}`, 'POST').catch(() => { });
+    return b;
+}
+
+function criarLinha(it) {
+    if (it.t === 'sec') return criarEl('div', 'cfgSec', it.r);
+    const linha = criarEl('div', 'cfgLinha');
+    if (it.t === 'vol') {
+        const [r, v] = criarRange(it.c, 0, 100, 1, x => x + '%');
+        linha.append(criarEl('span', 'cfgRot', it.r), r, v, criarTeste(it.teste, it.c));
+    } else if (it.t === 'aviso') {
+        const sem = !cfg.existe[it.teste];
+        const [r, v] = criarRange(it.c + '.vol', 0, 100, 1, x => x + '%');
+        linha.classList.toggle('sem', sem);
+        linha.append(criarSwitch(it.c + '.on'), criarEl('span', 'cfgRot', it.r + (sem ? ' (sem arquivo)' : '')),
+            r, v, criarTeste(it.teste, it.c + '.vol'));
+    } else if (it.t === 'num') {
+        const [r, v] = criarRange(it.c, it.min, it.max, it.passo, it.fmt);
+        linha.append(criarEl('span', 'cfgRot', it.r), r, v);
+    } else if (it.t === 'sw') {
+        linha.classList.add('sw');
+        linha.append(criarEl('span', 'cfgRot', it.r), criarSwitch(it.c));
+    }
+    return linha;
+}
+
+let abaCfg = 0;
+function mostrarAba(i) {
+    abaCfg = (i + CFG_ABAS.length) % CFG_ABAS.length;
+    const aba = CFG_ABAS[abaCfg];
+    document.getElementById('cfgTitulo').textContent = aba.nome;
+    document.getElementById('cfgPos').textContent = `${abaCfg + 1}/${CFG_ABAS.length}`;
+    const corpo = document.getElementById('cfgCorpo');
+    corpo.replaceChildren(...aba.itens.map(criarLinha));
+    corpo.scrollTop = 0;
+}
+
+async function abrirCfg() {
+    await carregarCfg();
+    mostrarAba(abaCfg);
+    document.getElementById('cfg').hidden = false;
+}
+const fecharCfg = () => { document.getElementById('cfg').hidden = true; };
+document.getElementById('cfgBtn').onclick = abrirCfg;
+document.getElementById('cfgFechar').onclick = fecharCfg;
+document.getElementById('cfg').onclick = e => { if (e.target.id === 'cfg') fecharCfg(); };
+
+let inicioCfg = null;
+const cartaoCfg = document.getElementById('cfgCard');
+cartaoCfg.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    inicioCfg = e.target.closest('input[type=range]') ? null : { x: t.clientX, y: t.clientY };
+}, { passive: true });
+cartaoCfg.addEventListener('touchend', e => {
+    if (!inicioCfg) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - inicioCfg.x, dy = t.clientY - inicioCfg.y;
+    inicioCfg = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) mostrarAba(abaCfg + (dx < 0 ? 1 : -1));
+});
+cartaoCfg.addEventListener('touchcancel', () => { inicioCfg = null; });
+
+carregarCfg();
 
 addEventListener('pointerdown', () => ultimoToque = Date.now());
 addEventListener('pointermove', () => ultimoToque = Date.now());

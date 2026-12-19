@@ -103,10 +103,16 @@ button,
     margin-top: 8px;
 }
 
-#cheia {
+#cantoBaixo {
     position: fixed;
     right: 12px;
     bottom: 12px;
+    display: flex;
+    gap: 8px;
+}
+
+#cheia,
+#cfgBtn {
     padding: 10px 14px;
 }
 
@@ -584,6 +590,152 @@ body.trava>* {
 
 #sBanner[hidden] {
     display: none;
+}
+
+#cfg {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 3, 15, .8);
+}
+
+#cfg[hidden] {
+    display: none;
+}
+
+#cfgCard {
+    width: min(92vw, 640px);
+    height: min(92vh, 330px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    border: 1px solid rgba(180, 110, 255, .4);
+    background: #140a24;
+    color: #e6d4ff;
+    text-align: left;
+}
+
+#cfgTopo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px 6px 16px;
+}
+
+#cfgTitulo {
+    flex: 1;
+    font-size: 20px;
+    font-weight: bold;
+    color: #c99cff;
+}
+
+#cfgPos {
+    color: #8f6cb8;
+}
+
+#cfgFechar {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+}
+
+#cfgCorpo {
+    flex: 1;
+    min-height: 0;
+    padding: 4px 16px 14px;
+    overflow-y: auto;
+    touch-action: pan-y;
+    scrollbar-width: none;
+}
+
+#cfgCorpo::-webkit-scrollbar {
+    display: none;
+}
+
+.cfgSec {
+    margin: 10px 0 2px;
+    color: #8f6cb8;
+    font-size: 13px;
+    text-transform: uppercase;
+}
+
+.cfgLinha {
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid rgba(180, 110, 255, .15);
+}
+
+.cfgLinha>label,
+.cfgLinha>.cfgRot {
+    flex: 0 0 38%;
+}
+
+.cfgLinha.sem .cfgRot {
+    opacity: .5;
+}
+
+.cfgLinha input[type=range] {
+    flex: 1;
+    min-width: 0;
+    touch-action: none;
+    accent-color: #b46eff;
+}
+
+.cfgLinha b {
+    min-width: 62px;
+    text-align: right;
+    font-weight: normal;
+}
+
+.cfgLinha button {
+    width: 44px;
+    height: 36px;
+    padding: 0;
+}
+
+.cfgLinha button:disabled {
+    opacity: .35;
+}
+
+.cfgLinha input[type=checkbox] {
+    appearance: none;
+    flex: 0 0 auto;
+    position: relative;
+    width: 44px;
+    height: 24px;
+    margin: 0;
+    border-radius: 12px;
+    background: #3a2457;
+}
+
+.cfgLinha input[type=checkbox]::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #c99cff;
+    transition: left .15s;
+}
+
+.cfgLinha input[type=checkbox]:checked {
+    background: #7a35d6;
+}
+
+.cfgLinha input[type=checkbox]:checked::after {
+    left: 23px;
+    background: #fff;
+}
+
+.cfgLinha.sw {
+    justify-content: space-between;
 }
 
 @media (orientation: landscape) {

@@ -12,6 +12,7 @@ Transforme um celular antigo em um deck para controlar o PC pelo navegador.
 - Tela de descanso com relógio, medidores, o app em uso, prazos e o player de música com capa
 - Bateria e temperatura do celular
 - Modo stream: volumes e cenas do OBS, chat da Twitch, contador de espectadores, alertas de follow e sons para cada alerta
+- Configurações pelo celular (engrenagem): volume do soundboard e dos alertas, tela de descanso e toque
 
 ## Requisitos
 
@@ -77,6 +78,7 @@ Se o programa estiver rodando como administrador, o atalho pode não funcionar.
 ```
 
 Um toque toca o som, e outro toque enquanto ele toca, para.
+O volume dos sons se ajusta pela engrenagem ⚙️, na aba **Soundboard**.
 
 ### Sair no microfone (Voicemeeter Banana)
 
@@ -171,7 +173,6 @@ O PC pode tocar um som diferente para cada tipo de alerta. Coloque os arquivos `
 ```json
 "sons": {
   "saidaSeparada": true,
-  "intervaloMensagem": 2,
   "ignorar": ["Nightbot"],
   "mensagem": "alertas/mensagem.mp3",
   "follow": "alertas/follow.mp3",
@@ -182,11 +183,12 @@ O PC pode tocar um som diferente para cada tipo de alerta. Coloque os arquivos `
 ```
 
 - `mensagem`, `follow`, `sub`, `raid` e `bits`: o arquivo de cada tipo. Se você tirar a linha de um tipo, ele fica sem som. O `sub` vale também para renovações e presentes de inscrição.
-- `intervaloMensagem`: o tempo mínimo, em segundos, entre dois sons de mensagem. O padrão é 2.
+- Volume, liga/desliga de cada tipo e o intervalo entre sons de mensagem ficam na engrenagem ⚙️, na aba **Modo stream**. Se o intervalo estiver no `stream.json` (`intervaloMensagem`), ele só vale como valor inicial.
 - `ignorar`: usuários que não tocam som, como bots.
 - `saidaSeparada`: faz os alertas saírem por um programa separado do soundboard, o `ps-alertas.exe`, que o servidor cria sozinho. Assim você escolhe uma saída de áudio só para ele em **Configurações > Sistema > Som > Volume do app e preferências do dispositivo**. O programa aparece na lista como **Windows PowerShell**, depois do primeiro som.
 
 Os sons só tocam com o modo stream aberto.
+No pop, o botão ▶ de cada tipo toca o som com o volume que está no slider. Se o arquivo daquele tipo não estiver no `stream.json`, a linha aparece como "(sem arquivo)" e o botão fica desativado.
 
 ## Bateria e temperatura do celular
 
@@ -215,10 +217,10 @@ A bateria aparece no canto superior direito, nas duas telas, e some se o script 
 
 - Segure um botão e toque em outro lugar para mudar a ordem.
 - Deslize para os lados para trocar de página.
-- Depois de 2 minutos sem toques, aparece a tela de descanso. Para sair, toque no botão ✕ no canto superior esquerdo.
+- Depois de alguns minutos sem toques (2 por padrão), aparece a tela de descanso. Para sair, toque no botão ✕ no canto superior esquerdo.
 - Para a tela não apagar durante o carregamento, ative **Permanecer ativo** nas opções do desenvolvedor.
 - Para trocar o fundo, substitua `img/fundo.gif` (ou altere o nome no `index.html`).
-- Cliques com menos de 0,6 segundo de intervalo são ignorados, para evitar toques fantasma.
+- Cliques com menos de 0,6 segundo de intervalo são ignorados, para evitar toques fantasma. Esse tempo se ajusta na engrenagem ⚙️, na aba **Toque**.
 
 ### Tela de descanso
 
@@ -227,7 +229,7 @@ A tela de descanso é um carrossel: o relógio com os medidores, os prazos e o p
 - Deslize para os lados para trocar de slide.
 - Deslize para baixo para abrir o player, mesmo com a música pausada. No player, deslize para cima para voltar ao relógio.
 - Deslize para cima para abrir os prazos e para baixo para voltar ao relógio. Se a lista tiver mais de 3 itens, deslizar dentro dela rola a lista.
-- Depois de 30 segundos sem toque, a troca automática volta a funcionar.
+- Depois de 30 segundos sem toque, a troca automática volta a funcionar. Esse tempo, o intervalo entre slides e quais slides entram se ajustam na engrenagem ⚙️.
 
 O player mostra o que o Windows informa como mídia em reprodução e controla a faixa e o volume pelas teclas de mídia. A capa só aparece se o player enviar a imagem ao Windows. O YouTube no Chrome e o Spotify costumam enviar.
 
@@ -242,6 +244,19 @@ O player mostra o que o Windows informa como mídia em reprodução e controla a
 
 A `data` usa o formato `ano-mês-dia`. `adicionado` e `descricao` são opcionais. Prazos já vencidos somem da lista. Toque em um prazo para ver os detalhes. O deck atualiza em até 1 minuto, sem reiniciar o servidor. O `prazos.json` fica fora do Git.
 
+## Configurações
+
+A engrenagem ⚙️, ao lado do botão de tela cheia, abre um pop com 4 abas. Deslize para os lados para trocar de aba.
+
+| Aba | O que ajusta |
+| --- | --- |
+| Soundboard | Volume dos sons |
+| Modo stream | Volume e liga/desliga de cada alerta (mensagem, follow, inscrição, raid, bits), intervalo entre sons de mensagem, duração da faixa de alerta, tamanho da letra do chat e o contador de espectadores |
+| Tela de descanso | Tempo parado até abrir (0 = nunca), tempo de cada slide, tempo para voltar à troca automática, e se os prazos e a música aparecem |
+| Toque | Atraso entre toques e vibração |
+
+Os ajustes são salvos no PC, em `config.local.json`, na pasta do projeto. Para voltar ao padrão, apague esse arquivo e reinicie o servidor.
+
 ## Segurança
 
-Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt` nem o script do Termux com o PIN. O `prazos.json`, o `stream.json` (que guarda a senha do OBS), o `twitch-token.json` (que guarda a autorização da Twitch) e o `ps-alertas.exe` já ficam fora do Git.
+Use somente em redes confiáveis: a conexão não é criptografada. Não publique o seu `pin.txt` nem o script do Termux com o PIN. O `prazos.json`, o `stream.json` (que guarda a senha do OBS), o `twitch-token.json` (que guarda a autorização da Twitch), o `config.local.json` e o `ps-alertas.exe` já ficam fora do Git.

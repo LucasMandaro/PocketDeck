@@ -85,7 +85,8 @@ const som = ajudante(`
 Add-Type -AssemblyName PresentationCore
 $sons = @{}
 while ($null -ne ($linha = [Console]::In.ReadLine())) {
-  if ($linha -eq 'PARAR') { foreach ($p in $sons.Values) { $p.Stop() }; continue }
+    $vol = 100
+  if ($linha.Contains(';')) { $vol, $linha = $linha -split ';', 2 }
   $arquivo = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($linha))
   if (-not $sons.ContainsKey($arquivo)) {
     $p = New-Object System.Windows.Media.MediaPlayer
@@ -96,7 +97,7 @@ while ($null -ne ($linha = [Console]::In.ReadLine())) {
   $tocando = $p.Position.Ticks -gt 0 -and
     (-not $p.NaturalDuration.HasTimeSpan -or $p.Position -lt $p.NaturalDuration.TimeSpan)
   $p.Stop()
-  if (-not $tocando) { $p.Play() }
+  if (-not $tocando) { $p.Volume = [double]$vol / 100; $p.Play() }
 }`, () => { });
 
 let app = '';
@@ -217,7 +218,7 @@ setInterval(() => {
 
 function executar(b) {
   if (b.pararSom) return som('PARAR');
-  if (b.som) return som(Buffer.from(arq('sons/' + b.som)).toString('base64'));
+  if (b.som) return som(`${config.soundboard.volume};` + Buffer.from(arq('sons/' + b.som)).toString('base64'));
   if (b.abrir)
     spawn('cmd', ['/c', `start "" "${b.abrir}"`], { windowsVerbatimArguments: true, windowsHide: true });
   else if (b.atalho || b.midia) controle('K ' + (b.atalho || [b.midia]).map(Number).join(','));
@@ -332,12 +333,67 @@ const chat = { ws: null, pronto: false, ultimoUso: 0, proximo: 1, msgs: [] };
 
 
 const SONS = configStream.sons || {};
+
+const ARQ_CONFIG = arq('config.local.json');
+const AVISO = { on: true, vol: 100 };
+const PADRAO = {
+  soundboard: { volume: 100 },
+  alertas: {
+    intervaloMensagem: SONS.intervaloMensagem ?? 2,
+    mensagem: { on: true, vol: 70 }, follow: { ...AVISO }, sub: { ...AVISO }, raid: { ...AVISO }, bits: { ...AVISO }
+  },
+  stream: { bannerSeg: 5, fonteChat: 14, contador: true },
+  descanso: { esperaMin: 2, trocaSeg: 15, pausaSeg: 30, prazos: true, musica: true },
+  toque: { atrasoMs: 600, vibrar: true }
+};
+const LIMITES = {
+  'soundboard.volume': [0, 100], 'alertas.intervaloMensagem': [0, 30], 'alertas.*.vol': [0, 100],
+  'stream.bannerSeg': [2, 15], 'stream.fonteChat': [10, 28],
+  'descanso.esperaMin': [0, 30], 'descanso.trocaSeg': [5, 60], 'descanso.pausaSeg': [10, 120],
+  'toque.atrasoMs': [0, 1500]
+};
+function limparConfig(padrao, valor, caminho = '') {
+  const r = {};
+  for (const k of Object.keys(padrao)) {
+    const p = padrao[k], v = valor?.[k], c = caminho + k;
+    if (typeof p === 'object') r[k] = limparConfig(p, v, c + '.');
+    else if (typeof p === 'boolean') r[k] = typeof v === 'boolean' ? v : p;
+    else {
+      const [min, max] = LIMITES[c] || LIMITES[c.replace(/^alertas\.\w+\./, 'alertas.*.')] || [0, 1e9];
+      const n = Number(v);
+      r[k] = v !== null && v !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : p;
+    }
+  }
+  return r;
+}
+const mesclarConfig = (a, b) => {
+  const r = { ...a };
+  for (const k in b) r[k] = b[k] && typeof b[k] === 'object' ? mesclarConfig(a?.[k], b[k]) : b[k];
+  return r;
+};
+let config;
+try { config = limparConfig(PADRAO, JSON.parse(fs.readFileSync(ARQ_CONFIG, 'utf8'))); }
+catch { config = limparConfig(PADRAO, {}); }
+
+function salvarConfig(entrada) {
+  config = limparConfig(PADRAO, mesclarConfig(config, entrada));
+  try { fs.writeFileSync(ARQ_CONFIG, JSON.stringify(config, null, 2)); } catch (e) { console.error(e.message); }
+}
+
+const existeSom = tipo => typeof SONS[tipo] === 'string' && fs.existsSync(path.join(arq('sons'), SONS[tipo]));
+const estadoConfig = () => ({
+  ...config,
+  existe: {
+    soundboard: botoes().some(b => b.som),
+    ...Object.fromEntries(['mensagem', 'follow', 'sub', 'raid', 'bits'].map(t => [t, existeSom(t)]))
+  }
+});
 let tocarSom = null;
 const ultimoSom = {};
 
 function iniciarSom() {
   let exe = 'powershell';
-  if (SONS.saidaSeparada) { 
+  if (SONS.saidaSeparada) {
     const original = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     const copia = arq('ps-alertas.exe');
     try { if (!fs.existsSync(copia)) fs.copyFileSync(original, copia); exe = copia; } catch (e) { console.error(e.message); }
@@ -346,6 +402,8 @@ function iniciarSom() {
 Add-Type -AssemblyName PresentationCore
 $sons = @{}
 while ($null -ne ($linha = [Console]::In.ReadLine())) {
+    $vol = 100
+  if ($linha.Contains(';')) { $vol, $linha = $linha -split ';', 2 }
   $arquivo = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($linha))
   if (-not $sons.ContainsKey($arquivo)) {
     $p = New-Object System.Windows.Media.MediaPlayer
@@ -354,22 +412,39 @@ while ($null -ne ($linha = [Console]::In.ReadLine())) {
   }
   $p = $sons[$arquivo]
   $p.Stop()
+  $p.Volume = [double]$vol / 100
   $p.Play()
 }`, () => { }, exe);
 }
 
+function tocarArquivo(nome, volume) {
+  const arquivo = path.join(arq('sons'), nome);
+  if (!fs.existsSync(arquivo)) return false;
+  tocarSom ??= iniciarSom();
+  tocarSom(`${volume};` + Buffer.from(arquivo).toString('base64'));
+  return true;
+}
+
 function tocarAlerta(m) {
   const nome = SONS[m.tipo];
-  if (!nome || typeof nome !== 'string' || Date.now() - chat.ultimoUso > 15000) return;
+  const ajuste = config.alertas[m.tipo];
+  if (!nome || typeof nome !== 'string' || !ajuste?.on || Date.now() - chat.ultimoUso > 15000) return;
   if (m.tipo === 'mensagem') {
     if ((SONS.ignorar || []).some(u => String(u).toLowerCase() === String(m.nome).toLowerCase())) return;
-    if (Date.now() - (ultimoSom.mensagem || 0) < (SONS.intervaloMensagem ?? 2) * 1000) return;
+    if (Date.now() - (ultimoSom.mensagem || 0) < config.alertas.intervaloMensagem * 1000) return;
     ultimoSom.mensagem = Date.now();
   }
-  const arquivo = path.join(arq('sons'), nome);
-  if (!fs.existsSync(arquivo)) return;
-  tocarSom ??= iniciarSom();
-  tocarSom(Buffer.from(arquivo).toString('base64'));
+  tocarArquivo(nome, ajuste.vol);
+}
+
+function testarSom(tipo, volume) {
+  if (tipo === 'soundboard') {
+    const b = botoes().find(x => x.som);
+    if (!b) return false;
+    som(`${volume};` + Buffer.from(arq('sons/' + b.som)).toString('base64'));
+    return true;
+  }
+  return typeof SONS[tipo] === 'string' && tocarArquivo(SONS[tipo], volume);
 }
 
 function chatAdicionar(m) {
@@ -487,7 +562,7 @@ async function twToken() {
     client_id: TW_CLIENT, grant_type: 'refresh_token', refresh_token: tw.token.refresh_token
   });
   if (t.access_token) { twSalvar(t); return t.access_token; }
-  if (t.status === 400 || t.status === 401) { 
+  if (t.status === 400 || t.status === 401) {
     tw.token = null;
     try { fs.unlinkSync(ARQ_TOKEN); } catch { }
   }
@@ -534,7 +609,7 @@ function twEventos(url = `${TW_EVENTOS}?keepalive_timeout_seconds=30`, antigo = 
       }
     } else if (tipo === 'session_reconnect') twEventos(m.payload.session.reconnect_url, ws);
     else if (tipo === 'notification' && m.metadata.subscription_type === 'channel.follow')
-            chatAdicionar({ alerta: true, icone: '💜', texto: `${m.payload.event.user_name} seguiu o canal`, tipo: 'follow' });
+      chatAdicionar({ alerta: true, icone: '💜', texto: `${m.payload.event.user_name} seguiu o canal`, tipo: 'follow' });
   };
 }
 
@@ -630,6 +705,21 @@ http.createServer((req, res) => {
     }
 
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/config' && req.method === 'POST') {
+      let corpo = '';
+      req.on('data', d => { corpo += d; if (corpo.length > 5000) req.destroy(); });
+      req.on('end', () => {
+        try { salvarConfig(JSON.parse(corpo)); } catch { }
+        responder(200, estadoConfig());
+      });
+      return;
+    }
+    if (url.pathname === '/config') return responder(200, estadoConfig());
+    if (req.method === 'POST' && url.pathname === '/config/teste') {
+      const v = Number(url.searchParams.get('vol'));
+      const volume = url.searchParams.has('vol') && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 100;
+      return responder(200, { ok: testarSom(url.searchParams.get('tipo'), volume) });
+    }
     if (url.pathname === '/stream') {
       obs.ultimoUso = Date.now();
       obsConectar();
